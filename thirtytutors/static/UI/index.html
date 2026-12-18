@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ ui_lang() }}" dir="{{ ui_dir() }}" data-script="{{ ui_script() }}">
 <head>
+{% include "pages/_i18n_head.html" %}
 <script>
 // No-FOUC theme detection: must run before base.css paints anything, so
 // this is an inline blocking script in <head>, ahead of the stylesheet
@@ -30,18 +31,24 @@
 <div id="app">
   <div id="topbar">
     <div id="topbarLeft">
-      {% block topbar_home %}<a id="homeLink" href="/landing" class="icon-btn" title="Home">🏠</a>{% endblock %}
-      <a id="profileSwitcherLink" href="/profiles" class="icon-btn" title="Switch profile">👥</a>
+      {% block topbar_home %}<a id="homeLink" href="/landing" class="icon-btn" title="{{ t('topbar.home') }}">🏠</a>{% endblock %}
+      <a id="profileSwitcherLink" href="/profiles" class="icon-btn" title="{{ t('topbar.switch_profile') }}">👥</a>
       <h1 id="appTitle">{% block topbar_left_extra %}<span class="app-name-text">ThirtyTutors</span>{% endblock %}</h1>
     </div>
     <div id="topbarRight">
+      <div id="languageWrap">
+        <button id="languageBtn" class="pill-btn" type="button" title="{{ t('topbar.language') }}" aria-label="{{ t('topbar.language') }}" aria-haspopup="true" aria-expanded="false">
+          <span aria-hidden="true">🌐</span> <span id="languageCode">{{ ui_lang().split('-')[0]|upper }}</span>
+        </button>
+        <div id="languageDropdown" class="language-dropdown" role="menu"></div>
+      </div>
       <div id="updateBellWrap">
-        <button id="updateBellBtn" class="icon-btn" type="button" title="Notifications">
+        <button id="updateBellBtn" class="icon-btn" type="button" title="{{ t('topbar.notifications') }}">
           🔔<span id="updateBellDot" class="update-badge-count" hidden></span>
         </button>
         <div id="updateBellDropdown" class="update-dropdown">
           <div id="updateNotificationList"></div>
-          <p id="updateBellEmptyText" class="update-dropdown-message">You're all caught up - no notifications right now.</p>
+          <p id="updateBellEmptyText" class="update-dropdown-message">{{ t('topbar.all_caught_up') }}</p>
         </div>
       </div>
       {% block topbar_right %}{% endblock %}
@@ -53,10 +60,10 @@
            page gets it, including ones with their own topbar_right
            content (e.g. quiz-mode's Close button sits alongside it). -->
       <div id="profileMenuWrap">
-        <button id="profileMenuBtn" class="settings-avatar-btn" type="button" title="Account menu">Login</button>
+        <button id="profileMenuBtn" class="settings-avatar-btn" type="button" title="{{ t('topbar.account_menu') }}">{{ t('topbar.login') }}</button>
         <div id="profileMenuDropdown" class="settings-dropdown">
-          <button id="profileMenuSettingsBtn" class="settings-dropdown-item" type="button">⚙️ Settings</button>
-          <button id="profileMenuSwitchBtn" class="settings-dropdown-item" type="button">🔀 Switch profile</button>
+          <button id="profileMenuSettingsBtn" class="settings-dropdown-item" type="button">⚙️ {{ t('topbar.settings') }}</button>
+          <button id="profileMenuSwitchBtn" class="settings-dropdown-item" type="button">🔀 {{ t('topbar.switch_profile') }}</button>
         </div>
       </div>
     </div>
@@ -67,15 +74,15 @@
 </div>
 <div id="updateDetailOverlay">
   <div id="updateDetailModal">
-    <button id="closeUpdateDetailBtn" class="icon-btn" type="button" title="Close">&#10005;</button>
-    <h3 id="updateDetailTitle">Update available</h3>
+    <button id="closeUpdateDetailBtn" class="icon-btn" type="button" title="{{ t('common.close') }}">&#10005;</button>
+    <h3 id="updateDetailTitle">{{ t('update.available_title') }}</h3>
     <p id="updateDetailMessage" class="update-dropdown-message"></p>
     <div id="updateDetailProgressWrap" class="update-progress-wrap" hidden>
       <div class="update-progress-track"><div id="updateDetailProgressFill" class="update-progress-fill"></div></div>
     </div>
     <div class="update-dropdown-actions">
       <button id="updateDetailActionBtn" class="pill-btn update-action-btn" type="button"></button>
-      <button id="updateDetailSkipBtn" class="update-dropdown-item" type="button">Skip for now</button>
+      <button id="updateDetailSkipBtn" class="update-dropdown-item" type="button">{{ t('update.skip') }}</button>
     </div>
     <p id="updateDetailStatus" class="update-dropdown-status"></p>
   </div>
@@ -90,13 +97,13 @@
      anyway. -->
 <div id="firstRunOverlay">
   <div id="firstRunModal">
-    <h3 id="firstRunTitle">Setting up ThirtyTutors</h3>
-    <p id="firstRunMessage" class="update-dropdown-message">Downloading your 3D tutor avatars and voices - this only happens once. Make sure you're connected to the internet.</p>
+    <h3 id="firstRunTitle">{{ t('update.setup_title') }}</h3>
+    <p id="firstRunMessage" class="update-dropdown-message">{{ t('update.setup_message') }}</p>
     <div id="firstRunProgressWrap" class="update-progress-wrap" hidden>
       <div class="update-progress-track"><div id="firstRunProgressFill" class="update-progress-fill"></div></div>
     </div>
     <p id="firstRunStatus" class="update-dropdown-status"></p>
-    <button id="firstRunRetryBtn" class="pill-btn update-action-btn" type="button" hidden>Retry</button>
+    <button id="firstRunRetryBtn" class="pill-btn update-action-btn" type="button" hidden>{{ t('common.retry') }}</button>
   </div>
 </div>
 {% include "pages/_settings_modal.html" %}
@@ -104,11 +111,12 @@
 {% block modals %}{% endblock %}
 <script src="/UI/scripts/theme.js?v=2"></script>
 <script src="/UI/scripts/update.js?v=3"></script>
-<script src="/UI/scripts/profileMenu.js?v=2"></script>
+<script src="/UI/scripts/profileMenu.js?v=3"></script>
+<script src="/UI/scripts/languageMenu.js"></script>
 <script src="/UI/scripts/statsPane.js?v=2"></script>
-<script src="/UI/scripts/languageAutocomplete.js?v=1"></script>
+<script src="/UI/scripts/languageAutocomplete.js?v=3"></script>
 <script src="/UI/scripts/notes.js?v=1"></script>
-<script src="/UI/scripts/settings.js?v=4"></script>
+<script src="/UI/scripts/settings.js?v=5"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

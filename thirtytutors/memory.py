@@ -38,7 +38,7 @@ import time
 import uuid
 from datetime import UTC, date, datetime
 
-from .constants import DATA_DIR
+from .constants import DATA_DIR, GAME_CONVERSATION_KIND
 
 DB_FILE = DATA_DIR / "memory.db"
 
@@ -394,14 +394,19 @@ def create_conversation(profile_id: str, config: dict, name: str | None = None) 
     return get_conversation(cid)
 
 
-def list_conversations(profile_id: str) -> list[dict]:
+def list_conversations(profile_id: str, include_game: bool = False) -> list[dict]:
+    """The profile's conversations, newest first. The conversations behind game save slots (config kind
+    GAME_CONVERSATION_KIND) are left out unless `include_game` is True, so the learning pages never list them."""
     conn = _connect()
     try:
         rows = conn.execute(
             "SELECT * FROM conversations WHERE profile_id=? ORDER BY updated_at DESC",
             (profile_id,),
         ).fetchall()
-        return [_row_to_conv(r) for r in rows]
+        conversations = [_row_to_conv(r) for r in rows]
+        if include_game:
+            return conversations
+        return [c for c in conversations if c["config"].get("kind") != GAME_CONVERSATION_KIND]
     finally:
         conn.close()
 

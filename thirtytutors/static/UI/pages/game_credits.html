@@ -1,0 +1,29 @@
+{% extends "index.html" %}
+
+{% block topbar_left_extra %}
+<span class="app-name-text">ThirtyTutors</span>
+{% endblock %}
+
+{% block title %}{{ t('game_credits.page_title') }}{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/UI/styles/game_menu.css?v=9" />
+{% endblock %}
+
+{% block content %}
+<div id="gameCreditsPage">
+  <div id="gameCreditsInner">
+    <div id="gameCreditsHeader">
+      <button id="gameCreditsBackTopBtn" class="game-back-icon" type="button" title="{{ t('common.back') }}" aria-label="{{ t('common.back') }}"><svg class="mirror-rtl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+      <h1 id="gameMenuTitle">{{ t('game_credits.title') }}</h1>
+    </div>
+    <p id="gameCreditsNotice">{{ t('game_credits.notice') }}</p>
+    <div id="gameCreditsList"></div>
+    <button id="gameCreditsBackBtn" class="game-menu-btn" type="button">{{ t('common.back') }}</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/UI/scripts/gameCredits.js?v=3"></script>
+{% endblock %}

@@ -107,6 +107,44 @@
   z-index: 1;
 }
 
+/* --- Game World section: the copy on the left, the picture on the right (change the src of #gameImage in
+   landing.html to use another image). --- */
+
+#gameSection {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 52px;
+  align-items: center;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 32px 88px;
+}
+#gameCopy h2 {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+#gameCopy p {
+  color: var(--text-muted);
+  line-height: 1.6;
+  margin: 0 0 18px;
+  max-width: 50ch;
+}
+#gameCopy .primary-btn {
+  margin-top: 26px;
+  padding: 12px 26px;
+  font-size: 0.92rem;
+}
+#gameImage {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.28);
+}
+
 /* --- Academy split section --- */
 
 #academySection {
@@ -146,14 +184,14 @@
 }
 .academy-points li {
   position: relative;
-  padding-left: 22px;
+  padding-inline-start: 22px;
   font-size: 0.9rem;
   color: var(--text);
 }
 .academy-points li::before {
   content: '';
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0.5em;
   width: 8px;
   height: 8px;
@@ -260,11 +298,21 @@
   to { transform: translateX(-50%); }
 }
 
+/* In a right-to-left page the track starts at the right edge and its second half extends to the left, so the
+   loop moves to the right (+50%) to bring that second half into view. */
+@keyframes tutor-marquee-scroll-rtl {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
+}
+
 #tutorMarqueeTrack {
   display: flex;
   gap: 26px;
   width: max-content;
   animation: tutor-marquee-scroll 100s linear infinite;
+}
+html[dir="rtl"] #tutorMarqueeTrack {
+  animation-name: tutor-marquee-scroll-rtl;
 }
 /* Paused by hovering the TRACK itself, not the wrap - the wrap has a
    generous 96px of bottom padding (for the edge-fade mask above, and to
@@ -340,6 +388,7 @@
 
 @media (max-width: 760px) {
   #heroSection,
+  #gameSection,
   #academySection,
   #danceSection {
     grid-template-columns: 1fr;
@@ -347,6 +396,7 @@
   }
   #heroVisual { order: -1; max-width: 320px; margin: 0 auto; }
   #heroCopy h1 { font-size: 2rem; }
+  #gameImage { order: -1; }
   #academyImage { order: -1; }
   #danceVisual { order: -1; }
 }

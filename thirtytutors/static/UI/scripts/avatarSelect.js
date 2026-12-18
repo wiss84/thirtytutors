@@ -7,13 +7,19 @@
 //  - New profile (no ?profile_id in the URL): came from /get-started,
 //    which stashed name/native_language/api_key/model_name in
 //    sessionStorage. Next creates the profile AND its first conversation.
-//  - Existing profile (?profile_id=<id> in the URL): came from "+ Learn a
-//    new language" in a profile's detail modal on /profiles. Next only
+//  - Existing profile (?profile_id=<id> in the URL): came from "+ New Voice /
+//    Video call" in a profile's detail modal on /profiles. Next only
 //    creates a new conversation under that profile - no profile fields to
 //    collect, and Back returns to /profiles (reopening that same profile's
 //    detail modal) rather than /get-started.
+//  - Game (?mode=game&profile_id=<id> in the URL): came from "Start game" on
+//    the game menu. Only the tutor and the language to learn are asked
+//    (the conversation settings are hidden); Start Game creates a game save
+//    slot for that profile - no conversation - and opens the game on it.
 
 import { initAvatarHead, loadAvatarAndPlaySample, playGreeting, playPoseShowcase } from '/UI/scripts/avatarPreview.js';
+
+const { t, i18n, languageLabel, resolveLanguageName } = window;
 
 const femaleGrid = document.getElementById('femaleGrid');
 const maleGrid = document.getElementById('maleGrid');
@@ -35,7 +41,9 @@ attachLanguageAutocomplete(targetLanguageInput);
 
 const DRAFT_KEY = 'landingDraft';
 const existingProfileId = new URLSearchParams(window.location.search).get('profile_id');
+const gameMode = new URLSearchParams(window.location.search).get('mode') === 'game' && Boolean(existingProfileId);
 const DEFAULT_DIFFICULTY = 'intermediate';
+const DEFAULT_SCENARIO = 'free_learning';
 
 let selectedVoice = null;
 let availableAvatars = [];
@@ -83,12 +91,21 @@ function renderGrid(container, voices) {
     } else {
       const badge = document.createElement('span');
       badge.className = 'tutor-badge';
-      badge.textContent = 'Coming soon';
+      badge.textContent = t('avatar_select.coming_soon');
       tile.appendChild(badge);
     }
 
     container.appendChild(tile);
   });
+}
+
+// One "Label: value" entry of the voice details under the preview.
+function voiceMetaItem(label, value) {
+  const item = document.createElement('span');
+  const strong = document.createElement('strong');
+  strong.textContent = value;
+  item.append(`${label} `, strong);
+  return item;
 }
 
 async function selectAvatar(voiceName, tileEl) {
@@ -98,20 +115,24 @@ async function selectAvatar(voiceName, tileEl) {
 
   const voiceInfo = voicesData.find((v) => v.name === voiceName);
   const displayName = voiceInfo ? (voiceInfo.alias || voiceName) : voiceName;
-  avatarVoiceMeta.innerHTML = voiceInfo
-    ? `<span>Tone: <strong>${voiceInfo.descriptor}</strong></span><span>Pitch: <strong>${voiceInfo.pitch}</strong></span>`
-    : '';
+  avatarVoiceMeta.replaceChildren();
+  if (voiceInfo) {
+    avatarVoiceMeta.append(
+      voiceMetaItem(t('avatar_select.tone'), serverText(`voice.tone.${slug(voiceInfo.descriptor)}`, voiceInfo.descriptor)),
+      voiceMetaItem(t('avatar_select.pitch'), serverText(`voice.pitch.${slug(voiceInfo.pitch)}`, voiceInfo.pitch)),
+    );
+  }
 
-  avatarPreviewHint.textContent = `Loading ${displayName}...`;
+  avatarPreviewHint.textContent = t('avatar_select.loading', { name: displayName });
   try {
     await loadAvatarAndPlaySample(voiceName, (pct) => {
-      avatarPreviewHint.textContent = `Loading ${displayName}... ${pct}%`;
+      avatarPreviewHint.textContent = t('avatar_select.loading_percent', { name: displayName, percent: i18n.formatPercent(pct / 100) });
     });
     avatarPreviewHint.textContent = displayName;
     playGreeting();
     playPoseShowcase(voiceInfo ? voiceInfo.gender : null);
   } catch (e) {
-    avatarPreviewHint.textContent = 'Could not load this avatar - try another.';
+    avatarPreviewHint.textContent = t('avatar_select.load_failed');
     console.error(e);
   }
   updateNextEnabled();
@@ -119,12 +140,27 @@ async function selectAvatar(voiceName, tileEl) {
 
 targetLanguageInput.addEventListener('input', updateNextEnabled);
 
+// A message about something that the server names in English (a scenario, a voice trait): the translation when the
+// interface language has one, the server's own text otherwise.
+function serverText(key, english) {
+  return i18n.has(key) ? t(key) : english;
+}
+
+// "Mid-to-low" -> "mid_to_low"
+function slug(text) {
+  return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '_');
+}
+
+function scenarioLabel(scenario) {
+  return serverText(`scenario.${scenario.id}.label`, scenario.label);
+}
+
 function renderScenarios() {
   scenarioSelect.innerHTML = '';
   scenariosData.forEach((s) => {
     const opt = document.createElement('option');
     opt.value = s.id;
-    opt.textContent = s.label;
+    opt.textContent = scenarioLabel(s);
     scenarioSelect.appendChild(opt);
   });
   updateScenarioDescription();
@@ -132,7 +168,7 @@ function renderScenarios() {
 
 function updateScenarioDescription() {
   const s = scenariosData.find((x) => x.id === scenarioSelect.value);
-  scenarioDescription.textContent = s ? s.description : '';
+  scenarioDescription.textContent = s ? serverText(`scenario.${s.id}.description`, s.description) : '';
 }
 
 scenarioSelect.addEventListener('change', updateScenarioDescription);
@@ -152,12 +188,13 @@ difficultyToggle.querySelectorAll('.difficulty-option').forEach((btn) => {
 // interesting to show) + difficulty, both fixed at creation like every
 // other conversation setting.
 function buildConversationName() {
-  const target = targetLanguageInput.value.trim() || 'Conversation';
-  const difficultyLabel = selectedDifficulty.charAt(0).toUpperCase() + selectedDifficulty.slice(1);
+  const typedLanguage = resolveLanguageName(targetLanguageInput.value);
+  const target = (typedLanguage && languageLabel(typedLanguage)) || t('avatar_select.conversation_default');
+  const difficultyLabel = t(`difficulty.${selectedDifficulty}`);
   const scenarioId = scenarioSelect.value;
   const scenario = scenariosData.find((s) => s.id === scenarioId);
   const parts = [target, difficultyLabel];
-  if (scenario && scenario.label !== 'Free Learning') parts.push(scenario.label);
+  if (scenario && scenario.id !== DEFAULT_SCENARIO) parts.push(scenarioLabel(scenario));
   return parts.join(' \u00b7 ');
 }
 
@@ -165,7 +202,7 @@ backBtn.addEventListener('click', () => {
   // Returning to a profile's detail modal (not just the bare /profiles
   // list) needs the id passed along so that page knows to reopen it -
   // see profilesPage.js's handling of ?open=.
-  window.location.href = existingProfileId
+  window.location.href = gameMode ? `/game-world?profile_id=${encodeURIComponent(existingProfileId)}` : existingProfileId
     ? `/profiles?open=${encodeURIComponent(existingProfileId)}`
     : '/get-started';
 });
@@ -196,7 +233,7 @@ async function createConversationForProfile(profileId, nativeLanguage, modelName
     body: JSON.stringify({
       voice_name: selectedVoice,
       native_language: nativeLanguage,
-      target_language: targetLanguageInput.value.trim(),
+      target_language: resolveLanguageName(targetLanguageInput.value),
       model_name: modelName,
       scenario: scenarioSelect.value,
       difficulty: selectedDifficulty,
@@ -204,6 +241,38 @@ async function createConversationForProfile(profileId, nativeLanguage, modelName
     }),
   });
   if (!convRes.ok) throw new Error('Could not create the conversation.');
+}
+
+// Game mode keeps only the choices the game needs (tutor and language): the
+// conversation settings and the session tutorial are hidden, and the button
+// starts a game instead of a session.
+function applyGameModeLayout() {
+  scenarioSelect.closest('.tutor-center-field').style.display = 'none';
+  difficultyToggle.closest('.tutor-center-field').style.display = 'none';
+  watchAvatarSelectTutorialBtn.style.display = 'none';
+  nextBtn.textContent = t('avatar_select.start_game');
+}
+
+// Creates the save slot of a new game for the chosen tutor and language, then
+// opens the game on it (the loading screen shows while the game starts).
+async function startGame(originalLabel) {
+  nextBtn.textContent = t('avatar_select.starting_game');
+  try {
+    const res = await fetch(`/api/profiles/${encodeURIComponent(existingProfileId)}/game-saves`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voice_name: selectedVoice, target_language: resolveLanguageName(targetLanguageInput.value) }),
+    });
+    if (!res.ok) throw new Error('Could not create the game.');
+    const slot = await res.json();
+    window.location.href = `/game-test-scene?room=house&mode=app&profile_id=${encodeURIComponent(existingProfileId)}&slot_id=${encodeURIComponent(slot.slot_id)}`;
+  } catch (e) {
+    console.error(e);
+    avatarPreviewHint.textContent = t('common.error_try_again');
+    nextBtn.disabled = false;
+    backBtn.disabled = false;
+    nextBtn.textContent = originalLabel;
+  }
 }
 
 // Voice enrollment/threshold calibration are no longer part of onboarding -
@@ -214,11 +283,15 @@ nextBtn.addEventListener('click', async () => {
   nextBtn.disabled = true;
   backBtn.disabled = true;
   const originalLabel = nextBtn.textContent;
+  if (gameMode) {
+    await startGame(originalLabel);
+    return;
+  }
 
   try {
     if (existingProfileId) {
       // --- Existing profile: just add a new conversation ---
-      nextBtn.textContent = 'Starting session...';
+      nextBtn.textContent = t('avatar_select.starting_session');
       const profileRes = await fetch(`/api/profiles/${existingProfileId}`);
       if (!profileRes.ok) throw new Error('Profile not found.');
       const profile = await profileRes.json();
@@ -236,7 +309,7 @@ nextBtn.addEventListener('click', async () => {
       if (!raw) { window.location.href = '/get-started'; return; }
       const draft = JSON.parse(raw);
 
-      nextBtn.textContent = 'Creating profile...';
+      nextBtn.textContent = t('avatar_select.creating_profile');
       const profileRes = await fetch('/api/profiles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -253,7 +326,7 @@ nextBtn.addEventListener('click', async () => {
     }
   } catch (e) {
     console.error(e);
-    avatarPreviewHint.textContent = 'Something went wrong - try again.';
+    avatarPreviewHint.textContent = t('common.error_try_again');
     nextBtn.disabled = false;
     backBtn.disabled = false;
     nextBtn.textContent = originalLabel;
@@ -271,6 +344,7 @@ async function init() {
   // autocomplete="off" on the input handles most cases, this is the
   // belt-and-suspenders guarantee.
   targetLanguageInput.value = '';
+  if (gameMode) applyGameModeLayout();
 
   const [voicesRes, avatarsRes, scenariosRes] = await Promise.all([fetch('/api/voices'), fetch('/api/avatars'), fetch('/api/scenarios')]);
   const voicesJson = await voicesRes.json();
@@ -306,14 +380,14 @@ async function init() {
   try {
     await initAvatarHead(avatarPreviewEl);
   } catch (e) {
-    avatarPreviewHint.textContent = 'Avatar preview could not start - you can still pick a tutor.';
+    avatarPreviewHint.textContent = t('avatar_select.preview_failed');
     console.error(e);
   }
 
   // Nothing pre-selected - the preview stays empty (default hint text)
   // until the user actually clicks a tutor.
   if (!availableAvatars.length) {
-    avatarPreviewHint.textContent = 'No avatars ready yet - check back soon.';
+    avatarPreviewHint.textContent = t('avatar_select.none_ready');
   }
 
   updateNextEnabled();

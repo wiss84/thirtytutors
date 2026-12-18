@@ -1,0 +1,33 @@
+{
+  "base_models": [
+    "house_fully_furnished",
+    "eagle_talon_tsi_turbo_1998"
+  ],
+  "items": {
+    "clothes_collection_1": ["clothes_and_mannequins_collection"],
+    "clothes_collection_2": ["clothes_and_mannequins_collection"],
+    "clothes_collection_3": ["clothes_and_mannequins_collection"],
+    "clothes_collection_4": ["clothes_and_mannequins_collection"],
+    "clothes_collection_5": ["clothes_and_mannequins_collection"],
+    "pile_of_mixed_clothes": ["pile_of_clothes"],
+    "asphalt_curve_45": ["asphalt"],
+    "modern_wall_clock": ["wall_clock"],
+    "wooden_wall_clock": ["vintage_wooden_wall_clock"],
+    "combined_cozy_study": ["manual:cozy_study_starter"],
+    "fork_spoon_knife": ["cutlery"],
+    "combined_wall_gate": ["gate", "modular_brick_wall"],
+    "bushes": ["free_modular_shed_with_interior"],
+    "garden_tile_1.5m": ["free_modular_shed_with_interior"],
+    "Tree": ["free_modular_shed_with_interior"],
+    "Tree_Two_1": ["tree_low_poly_lowpoly"],
+    "Tree_Two_2": ["tree_low_poly_lowpoly"],
+    "Grass_Wheat_Grass_High_Dense_1": ["realistic_grass_pack_for_games_free"],
+    "samsung_fridge": ["manual:samsung_fridge"],
+    "basket_with_bread": ["manual:basket_with_bread"],
+    "blender": ["waring_blender_1950s"],
+    "wardrobe_rack": ["wardrobe_rack_1"]
+  },
+  "categories": {
+    "free_modular_shed_with_interior": "Buildings and outdoors"
+  }
+}

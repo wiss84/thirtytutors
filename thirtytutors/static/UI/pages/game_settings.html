@@ -1,0 +1,19 @@
+{% extends "index.html" %}
+
+{% block topbar_left_extra %}
+<span class="app-name-text">ThirtyTutors</span>
+{% endblock %}
+
+{% block title %}{{ t('game_settings.page_title') }}{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/UI/styles/game_menu.css?v=9" />
+{% endblock %}
+
+{% block content %}
+<div id="gameSettingsHost"></div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="/UI/scripts/gameSettings.js?v=2"></script>
+{% endblock %}

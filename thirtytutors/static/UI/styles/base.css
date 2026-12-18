@@ -160,3 +160,10 @@ html, body {
   border-color: var(--accent);
   color: #fff;
 }
+
+/* Capital letters and wide letter spacing only suit scripts that have letter case; they pull Arabic letters apart
+   (which are joined) and do nothing for the other scripts. <html data-script> is the script of the interface language. */
+html:not([data-script="latin"]):not([data-script="cyrillic"]):not([data-script="greek"]) * {
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}

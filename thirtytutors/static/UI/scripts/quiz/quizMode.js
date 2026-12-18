@@ -47,7 +47,7 @@ let quiz = null; // null when no session has been started yet this visit - see s
 // Shared by quizRenderers.js/quizDragDrop.js - same role as quizDrawer.js's
 // identically-named function, just targeting this page's own live region.
 function announceQuizResult(isCorrect) {
-  quizModeAnnounceEl.textContent = isCorrect ? 'Correct' : 'Not quite';
+  quizModeAnnounceEl.textContent = isCorrect ? t('quiz.correct') : t('quiz.not_quite');
 }
 
 // Each item self-declares its own item_type (tutor_tools.py's QUIZ_TOOL
@@ -100,20 +100,19 @@ function renderIntro(items) {
   if (items.length === 0) {
     quizModeEmptyStateEl.style.display = '';
     quizModeReadyStateEl.style.display = 'none';
-    quizModeEmptyMessageEl.textContent =
-      "You haven't completed any quizzes in this conversation yet. Practice with the tutor first, then come back to test yourself.";
+    quizModeEmptyMessageEl.textContent = t('quiz_mode.empty');
     return;
   }
 
   quizModeEmptyStateEl.style.display = 'none';
   quizModeReadyStateEl.style.display = '';
-  quizModeCountEl.textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'} ready to review.`;
+  quizModeCountEl.textContent = tn('quiz_mode.items_ready', items.length);
 }
 
 async function refreshIntro() {
   const requestedRange = quizModeRangeSelect.value;
   quizModeLoadingEl.style.display = '';
-  quizModeLoadingEl.textContent = 'Loading...';
+  quizModeLoadingEl.textContent = t('common.loading');
   quizModeEmptyStateEl.style.display = 'none';
   quizModeReadyStateEl.style.display = 'none';
   try {
@@ -128,7 +127,7 @@ async function refreshIntro() {
     if (quizModeRangeSelect.value !== requestedRange) return;
     console.error(e);
     quizModeLoadingEl.style.display = '';
-    quizModeLoadingEl.textContent = "Couldn't load your quiz history - check your connection and reload this page.";
+    quizModeLoadingEl.textContent = t('quiz_mode.load_failed');
   }
 }
 
@@ -196,10 +195,10 @@ window.addEventListener('pagehide', () => {
 function updateProgressUI() {
   const total = quiz.items.length;
   if (quiz.viewingIndex >= total) {
-    quizModeProgressLabelEl.textContent = 'Summary';
+    quizModeProgressLabelEl.textContent = t('quiz.summary');
     quizModeProgressFillEl.style.width = '100%';
   } else {
-    quizModeProgressLabelEl.textContent = `${quiz.viewingIndex + 1} of ${total}`;
+    quizModeProgressLabelEl.textContent = t('quiz.progress', { current: i18n.formatNumber(quiz.viewingIndex + 1), total: i18n.formatNumber(total) });
     quizModeProgressFillEl.style.width = `${(quiz.currentIndex / total) * 100}%`;
   }
   quizModeBackBtn.style.display = quiz.viewingIndex > 0 ? 'inline' : 'none';
@@ -216,12 +215,12 @@ function renderSummarySlide() {
 
   const scoreEl = document.createElement('div');
   scoreEl.className = 'quiz-summary-score' + (correct === total ? ' all-correct' : '');
-  scoreEl.textContent = `${correct}/${total}`;
+  scoreEl.textContent = t('quiz.score', { correct: i18n.formatNumber(correct), total: i18n.formatNumber(total) });
   quizModeSlideEl.appendChild(scoreEl);
 
   const labelEl = document.createElement('p');
   labelEl.className = 'quiz-summary-label';
-  labelEl.textContent = missed.length ? 'A couple to review:' : 'Nice work - all correct!';
+  labelEl.textContent = missed.length ? t('quiz.review_some') : t('quiz.all_correct');
   quizModeSlideEl.appendChild(labelEl);
 
   if (missed.length) {
@@ -237,7 +236,7 @@ function renderSummarySlide() {
   }
 
   quizModeRedoBtn.style.display = '';
-  quizModeNextBtn.textContent = 'Done';
+  quizModeNextBtn.textContent = t('common.done');
   quizModeNextBtn.disabled = false;
 }
 
@@ -276,7 +275,7 @@ function renderCurrentSlide() {
   }
   if (slideEl) quizModeSlideEl.appendChild(slideEl);
 
-  quizModeNextBtn.textContent = 'Next';
+  quizModeNextBtn.textContent = t('common.next');
   quizModeNextBtn.disabled = !readOnly;
 }
 
@@ -303,14 +302,14 @@ async function beginRun(items) {
 
 quizModeStartBtn.addEventListener('click', async () => {
   quizModeStartBtn.disabled = true;
-  quizModeStartBtn.textContent = 'Starting...';
+  quizModeStartBtn.textContent = t('quiz_mode.starting');
   try {
     await beginRun(shuffleItems(latestFetchedItems));
   } catch (e) {
     console.error(e);
     quizModeStartBtn.disabled = false;
-    quizModeStartBtn.textContent = 'Start Quiz';
-    quizModeCountEl.textContent = "Couldn't start the quiz - check your connection and try again.";
+    quizModeStartBtn.textContent = t('quiz_mode.start');
+    quizModeCountEl.textContent = t('quiz_mode.start_failed');
   }
 });
 

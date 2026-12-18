@@ -61,6 +61,7 @@ def test_run_enables_downloads_opens_a_window_and_shuts_down_gracefully(monkeypa
     fake_thread = _FakeThread()
 
     monkeypatch.setattr(desktop, "_build_uvicorn_server", lambda host, port: fake_server)
+    monkeypatch.setattr(desktop.console_output, "install", lambda: calls.append(("console_output",)))
     monkeypatch.setattr(desktop.threading, "Thread", lambda **kw: (calls.append(("Thread", kw)), fake_thread)[1])
     monkeypatch.setattr(desktop.time, "sleep", lambda *a, **k: None)
     monkeypatch.setattr(desktop.webview, "create_window", lambda *a, **k: calls.append(("create_window", a, k)))
@@ -73,16 +74,16 @@ def test_run_enables_downloads_opens_a_window_and_shuts_down_gracefully(monkeypa
     desktop.run(host="127.0.0.1", port=8000)
 
     assert desktop.webview.settings["ALLOW_DOWNLOADS"] is True
-    assert [c[0] for c in calls] == ["Thread", "create_window", "start", "shutdown"]
+    assert [c[0] for c in calls] == ["console_output", "Thread", "create_window", "start", "shutdown"]
     assert fake_thread.started is True
 
     # The server thread runs server.run (not uvicorn.run directly), with
     # daemon=True as a safety net only - see _build_uvicorn_server/run's
     # own comments for why daemon=True alone was never the real fix.
-    _, thread_kwargs = calls[0]
+    _, thread_kwargs = calls[1]
     assert thread_kwargs == {"target": fake_server.run, "daemon": True}
 
-    _, args, _ = calls[1]  # create_window
+    _, args, _ = calls[2]  # create_window
     assert "127.0.0.1:8000" in args[1]
 
     # Graceful shutdown runs LAST - after webview.start() returns (the

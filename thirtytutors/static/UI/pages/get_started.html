@@ -4,7 +4,7 @@
 <span class="app-name-text">ThirtyTutors</span>
 {% endblock %}
 
-{% block title %}Get started - ThirtyTutors AI{% endblock %}
+{% block title %}{{ t('get_started.page_title') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="/UI/styles/sidebar.css?v=1" />
@@ -16,52 +16,53 @@
 <div id="landingWrap">
   <div id="landingCard">
     <h1 id="landingTitle">ThirtyTutors AI</h1>
-    <p id="landingSubtitle">A few things about you and your tutor, then we'll pick your avatar.</p>
+    <p id="landingSubtitle">{{ t('get_started.subtitle') }}</p>
 
     <div id="landingForm">
-      <label class="field-label" for="firstNameInput">First name</label>
-      <input id="firstNameInput" type="text" class="text-input" placeholder="Your name" maxlength="40" autocomplete="off" />
+      <label class="field-label" for="firstNameInput">{{ t('get_started.first_name') }}</label>
+      <input id="firstNameInput" type="text" class="text-input" placeholder="{{ t('get_started.first_name_placeholder') }}" maxlength="40" autocomplete="off" />
 
-      <label class="field-label" for="nativeLanguageInput">Type your native language</label>
+      <label class="field-label" for="nativeLanguageInput">{{ t('get_started.native_language') }}</label>
       <input id="nativeLanguageInput" type="text" class="text-input" autocomplete="off" />
 
-      <label class="field-label" for="apiKeyInput">Gemini API key</label>
-      <button id="watchApiKeyTutorialBtn" class="pill-btn api-key-tutorial-btn" type="button">▶ Watch a fast tutorial on how to get a free API key</button>
+      <label class="field-label" for="apiKeyInput">{{ t('get_started.api_key_label') }}</label>
+      <button id="watchApiKeyTutorialBtn" class="pill-btn api-key-tutorial-btn" type="button">▶ {{ t('get_started.api_key_tutorial_btn') }}</button>
       <div class="field-row">
-        <input id="apiKeyInput" type="password" class="text-input" placeholder="Paste your Gemini API key" autocomplete="off" />
-        <button id="toggleApiKeyBtn" class="icon-btn" type="button" title="Show/hide API key">👁️</button>
+        <input id="apiKeyInput" type="password" class="text-input" placeholder="{{ t('get_started.api_key_placeholder') }}" autocomplete="off" />
+        <button id="toggleApiKeyBtn" class="icon-btn" type="button" title="{{ t('common.toggle_api_key') }}">👁️</button>
       </div>
-      <p class="field-hint">To get a free API key, click the <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> link, sign up, then click 'Create API key', copy the key and paste it above.</p>
+      {% set api_key_link %}<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>{% endset %}
+      <p class="field-hint">{{ t_html('get_started.api_key_hint', link=api_key_link) }}</p>
 
-      <label class="field-label" for="modelSelect">Model</label>
+      <label class="field-label" for="modelSelect">{{ t('get_started.model_label') }}</label>
       <select id="modelSelect"></select>
       <p class="field-hint" id="modelHint"></p>
 
       <div class="sidebar-section" style="margin-top: 20px;">
-        <h3>Microphone</h3>
-        <p class="field-hint">Choose your microphone and stay silent, then click Calibrate mic - this is required before you can continue.</p>
+        <h3>{{ t('mic.title') }}</h3>
+        <p class="field-hint">{{ t('get_started.mic_hint') }}</p>
         <div class="field-row">
-          <select id="micSelect"><option value="">Default microphone</option></select>
-          <button id="refreshMicsBtn" class="icon-btn" type="button" title="Refresh microphone list">&#8635;</button>
+          <select id="micSelect"><option value="">{{ t('mic.default') }}</option></select>
+          <button id="refreshMicsBtn" class="icon-btn" type="button" title="{{ t('mic.refresh') }}">&#8635;</button>
         </div>
-        <button id="calibrateMicBtn" class="pill-btn" type="button" style="width:100%; margin-top:8px;">Calibrate mic</button>
+        <button id="calibrateMicBtn" class="pill-btn" type="button" style="width:100%; margin-top:8px;">{{ t('mic.calibrate') }}</button>
         <p class="field-hint" id="calibrateMicStatus"></p>
       </div>
 
-      <button id="nextBtn" class="primary-btn" type="button" disabled style="width:100%; margin-top: 24px;">Next</button>
+      <button id="nextBtn" class="primary-btn" type="button" disabled style="width:100%; margin-top: 24px;">{{ t('common.next') }}</button>
     </div>
   </div>
 </div>
 
 <div id="apiKeyTutorialOverlay">
   <div id="apiKeyTutorialModal">
-    <h2>How to get a free Gemini API key</h2>
+    <h2>{{ t('get_started.api_key_tutorial_title') }}</h2>
     <video id="apiKeyTutorialVideo" src="/Get_API_Key.mp4" controls playsinline></video>
-    <button id="closeApiKeyTutorialBtn" class="pill-btn" type="button" style="width:100%; margin-top:14px;">Close</button>
+    <button id="closeApiKeyTutorialBtn" class="pill-btn" type="button" style="width:100%; margin-top:14px;">{{ t('common.close') }}</button>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="/UI/scripts/get_started.js?v=3"></script>
+<script src="/UI/scripts/get_started.js?v=4"></script>
 {% endblock %}

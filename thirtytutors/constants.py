@@ -20,6 +20,15 @@ DEFAULT_VOICE = "Kore"
 DEFAULT_NATIVE_LANGUAGE = "English"
 DEFAULT_TARGET_LANGUAGE = "Polish"
 
+# Value of a conversation config's `kind` for the conversation behind a game save slot (see
+# game_conversations.py): it gets the game tutor's instruction and tools, and is left out of the
+# conversation lists of the learning pages.
+GAME_CONVERSATION_KIND = "game"
+
+# Live API model of the game tutor. It is not one of MODEL_OPTIONS (the models the learning pages offer), and a game
+# conversation has no fallback model.
+GAME_MODEL = "gemini-3.8-live"
+
 # Non-realtime text model used only for periodic rolling-summary folding
 # (memory.py / summarize_conversation in summarization.py) - cheap
 # free-tier text calls, separate from the Live API models used for the
@@ -292,7 +301,7 @@ DEFAULT_MODEL = MODEL_OPTIONS[0]["id"]
 # importing this directly, falling back to this constant only if the
 # package isn't recognized as installed at all (e.g. running straight fromgit
 # a source checkout without ever having been pip-installed).
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.3.0"
 
 # OS-appropriate per-user data directory (profiles.json, memory.db,
 # voice_enrollment/) instead of storing user data inside the package tree
@@ -345,12 +354,12 @@ ASSETS_DIR = DATA_DIR / "assets"
 # change, so a code-only release shouldn't force everyone to re-download
 # ~450MB for nothing. cli.py compares this against a marker file left in
 # ASSETS_DIR after a successful download, and only re-downloads on mismatch.
-ASSETS_VERSION = "1"
+ASSETS_VERSION = "2"
 
 # GitHub Release tag the three asset zips (avatars.zip/voices.zip/photos.zip)
 # are attached to - see cli.py's _ASSET_FILES for the exact download URLs
 # built from this.
-ASSETS_RELEASE_TAG = "assets-v1"
+ASSETS_RELEASE_TAG = "assets-v2"
 
 # Landing-page (marketing) video/gif assets - same download-on-setup
 # pattern as the avatar/voice/photo bundle above (see ASSETS_DIR), but
@@ -363,6 +372,11 @@ ASSETS_RELEASE_TAG = "assets-v1"
 # design_plans/workflow/RELEASING_MARKETING_ASSETS.md.
 MARKETING_ASSETS_VERSION = "1"
 MARKETING_ASSETS_RELEASE_TAG = "marketing-v1"
+
+# The game world's models (the house) and animation clips: their own version and release tag, so a change to the
+# house never forces a re-download of the avatars. Downloaded into ASSETS_DIR/game and served at /game_assets.
+GAME_ASSETS_VERSION = "1"
+GAME_ASSETS_RELEASE_TAG = "game-v1"
 
 # Hand-written release notes, one file per version - see
 # releases/vX.Y.Z_release.md. Bundled as package data (pyproject.toml)

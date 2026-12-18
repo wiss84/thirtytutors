@@ -6,7 +6,7 @@
 // profileDetail.js's calibration), and forcing people to actually
 // calibrate before they can start a session was the whole point of moving
 // this up. /avatar-select's existing "?profile_id=<id>" mode (originally
-// built for "+ Learn a new language" from a profile's detail modal) is
+// built for "+ New Voice / Video call" from a profile's detail modal) is
 // reused for the handoff here too, since by the time Next is clickable the
 // profile already exists - its own "create a brand new profile" branch
 // should now be unreachable from this page.
@@ -60,7 +60,7 @@ async function restoreDraft() {
     return; // corrupt draft - ignore, start fresh
   }
   firstNameInput.value = draft.name || '';
-  nativeLanguageInput.value = draft.native_language || '';
+  nativeLanguageInput.value = languageLabel(draft.native_language || '');
   apiKeyInput.value = draft.api_key || '';
   if (draft.model_name) modelSelect.value = draft.model_name;
 
@@ -70,7 +70,7 @@ async function restoreDraft() {
       if (res.ok) {
         landingProfile = await res.json();
         calibrated = !!draft.calibrated;
-        if (calibrated) calibrateMicStatus.textContent = 'Microphone calibrated.';
+        if (calibrated) calibrateMicStatus.textContent = t('mic.calibrated_ok');
       }
     } catch (e) { /* profile fetch failed - treat as not-yet-created, Calibrate will recreate it */ }
   }
@@ -79,7 +79,7 @@ async function restoreDraft() {
 function saveDraft() {
   sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
     name: firstNameInput.value.trim(),
-    native_language: nativeLanguageInput.value.trim(),
+    native_language: resolveLanguageName(nativeLanguageInput.value),
     api_key: apiKeyInput.value.trim(),
     model_name: modelSelect.value,
     profile_id: landingProfile ? landingProfile.id : null,
@@ -107,7 +107,10 @@ async function loadModels() {
 function updateModelHint() {
   const m = modelsData.find((x) => x.id === modelSelect.value);
   if (!m) { modelHint.textContent = ''; return; }
-  modelHint.textContent = `${m.rate_limit_note}${m.supports_affective_dialog ? ' - supports emotional tone (affective dialog)' : ' - lower latency, no affective dialog'}`;
+  modelHint.textContent = t(
+    m.supports_affective_dialog ? 'get_started.model_hint_affective' : 'get_started.model_hint_low_latency',
+    { note: m.rate_limit_note },
+  );
 }
 modelSelect.addEventListener('change', updateModelHint);
 
@@ -155,11 +158,11 @@ async function loadMics() {
   const devices = await navigator.mediaDevices.enumerateDevices();
   const mics = dedupeMicsByGroup(devices.filter((d) => d.kind === 'audioinput'));
   const previousValue = micSelect.value;
-  micSelect.innerHTML = '<option value="">Default microphone</option>';
+  micSelect.replaceChildren(new Option(t('mic.default'), ''));
   mics.forEach((d, i) => {
     const opt = document.createElement('option');
     opt.value = d.deviceId;
-    opt.textContent = d.label || `Microphone ${i + 1}`;
+    opt.textContent = d.label || t('mic.numbered', { number: i + 1 });
     micSelect.appendChild(opt);
   });
   if (landingProfile && landingProfile.mic_device_id && mics.some((d) => d.deviceId === landingProfile.mic_device_id)) {
@@ -227,10 +230,10 @@ async function ensureProfileCreated() {
   if (landingProfile) return landingProfile;
 
   const name = firstNameInput.value.trim();
-  const nativeLanguage = nativeLanguageInput.value.trim();
+  const nativeLanguage = resolveLanguageName(nativeLanguageInput.value);
   const apiKey = apiKeyInput.value.trim();
   if (!name || !nativeLanguage || !apiKey) {
-    calibrateMicStatus.textContent = 'Fill in your name, native language, and API key first.';
+    calibrateMicStatus.textContent = t('get_started.fill_fields');
     return null;
   }
 
@@ -240,7 +243,7 @@ async function ensureProfileCreated() {
     body: JSON.stringify({ name, api_key: apiKey }),
   });
   if (!createRes.ok) {
-    calibrateMicStatus.textContent = 'Could not create your profile - try again.';
+    calibrateMicStatus.textContent = t('get_started.create_failed');
     return null;
   }
   const profile = await createRes.json();
@@ -255,6 +258,10 @@ async function ensureProfileCreated() {
   }).catch(() => {});
 
   landingProfile = profile;
+  // The new profile is the active one from now on, like a profile chosen on /profiles (see profilesPage.js);
+  // the top bar is refreshed from the saved record.
+  localStorage.setItem('tutorProfileId', profile.id);
+  initProfileMenu();
   saveDraft();
   return profile;
 }
@@ -283,7 +290,7 @@ function waitForFirstAudioFrame(samplesRef) {
 
 calibrateMicBtn.addEventListener('click', async () => {
   calibrateMicBtn.disabled = true;
-  calibrateMicStatus.textContent = 'Checking...';
+  calibrateMicStatus.textContent = t('common.checking');
 
   const profile = await ensureProfileCreated();
   if (!profile) {
@@ -298,7 +305,7 @@ calibrateMicBtn.addEventListener('click', async () => {
   const mic_device_id = micSelect.value || null;
   const mic_label = mic_device_id ? selectedOption.textContent : null;
 
-  calibrateMicStatus.textContent = 'Stay quiet for a couple seconds...';
+  calibrateMicStatus.textContent = t('mic.stay_quiet');
 
   let context, stream, workletNode;
   let samples = [];
@@ -325,7 +332,7 @@ calibrateMicBtn.addEventListener('click', async () => {
     let total = 0;
     samples.forEach((s) => { total += s.length; });
     if (total === 0) {
-      calibrateMicStatus.textContent = "This mic isn't delivering audio - check it's not muted/disabled, then try again.";
+      calibrateMicStatus.textContent = t('mic.no_audio');
       return;
     }
     const combined = new Float32Array(total);
@@ -352,11 +359,11 @@ calibrateMicBtn.addEventListener('click', async () => {
     landingProfile.mic_calibrations = calibrations;
     calibrated = true;
     saveDraft();
-    calibrateMicStatus.textContent = 'Microphone calibrated.';
+    calibrateMicStatus.textContent = t('mic.calibrated_ok');
     updateNextEnabled();
   } catch (e) {
     console.error(e);
-    calibrateMicStatus.textContent = 'Calibration failed - check microphone access and try again.';
+    calibrateMicStatus.textContent = t('mic.calibration_failed');
   } finally {
     calibrateMicBtn.disabled = false;
   }
@@ -376,7 +383,7 @@ nextBtn.addEventListener('click', async () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       name: firstNameInput.value.trim(),
-      native_language: nativeLanguageInput.value.trim(),
+      native_language: resolveLanguageName(nativeLanguageInput.value),
       api_key: apiKeyInput.value.trim(),
       model_name: modelSelect.value,
     }),

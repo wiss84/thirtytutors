@@ -5,7 +5,7 @@
   width: 0;
   flex-shrink: 0;
   overflow: hidden;
-  border-left: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
   background: var(--panel);
   transition: width 0.25s ease;
 }
@@ -51,7 +51,7 @@
    the same state that drives everything else about the drawer. */
 #avatarMaximizeBtn {
   position: fixed;
-  right: 20px;
+  inset-inline-end: 20px;
   bottom: 20px;
   z-index: 50;
   display: none;
@@ -74,7 +74,7 @@
 #avatarViewSelect {
   position: fixed;
   top: 66px;
-  left: 20px;
+  inset-inline-start: 20px;
   z-index: 50;
   display: none;
   background: rgba(20, 24, 33, 0.55);
@@ -108,7 +108,7 @@
   inset: 56px 0 0 0;
   width: auto;
   z-index: 30;
-  border-left: none;
+  border-inline-start: none;
   transition: none;
 }
 #body.avatar-fullscreen #avatarDrawerFrame {
@@ -195,7 +195,8 @@
   pointer-events: auto;
   padding: 0;
 }
-#body.avatar-fullscreen #talkHint {
+#body.avatar-fullscreen #talkHint,
+#body.avatar-fullscreen #aiNotice {
   color: rgba(255, 255, 255, 0.9);
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }

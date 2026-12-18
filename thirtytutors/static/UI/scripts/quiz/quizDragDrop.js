@@ -32,7 +32,7 @@ function renderFillBlankDragDropSlide(item, existingAnswer, readOnly, onAnswer) 
     broken.className = 'quiz-slide-broken';
     const msg = document.createElement('p');
     msg.className = 'quiz-prompt';
-    msg.textContent = "This slide couldn't load properly - use Skip or Back to continue.";
+    msg.textContent = t('quiz.broken_slide');
     broken.appendChild(msg);
     console.error('[quizDragDrop] malformed item, skipping render:', item);
     return broken;
@@ -44,11 +44,13 @@ function renderFillBlankDragDropSlide(item, existingAnswer, readOnly, onAnswer) 
   // instruction only for quizzes stored before this field existed.
   const prompt = document.createElement('p');
   prompt.className = 'quiz-prompt';
-  prompt.textContent = item.question || 'Drag the missing words into place:';
+  prompt.dir = 'auto';
+  prompt.textContent = item.question || t('quiz.drag_default_prompt');
   wrap.appendChild(prompt);
 
   const textEl = document.createElement('p');
   textEl.className = 'quiz-blank-text';
+  textEl.dir = 'auto';
 
   const parts = template.split(/(\{\d+\})/g);
   const slots = []; // { el, correctText, filledWith }
@@ -138,6 +140,7 @@ function renderFillBlankDragDropSlide(item, existingAnswer, readOnly, onAnswer) 
   wordBank.forEach((word) => {
     const chip = document.createElement('span');
     chip.className = 'quiz-drag-chip';
+    chip.dir = 'auto';
     chip.textContent = word;
     chip.tabIndex = 0;
 

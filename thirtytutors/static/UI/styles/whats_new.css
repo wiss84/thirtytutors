@@ -60,7 +60,7 @@
 }
 #whatsNewBody ul {
   margin: 0 0 12px;
-  padding-left: 22px;
+  padding-inline-start: 22px;
 }
 #whatsNewBody li { margin-bottom: 8px; }
 #whatsNewBody p { margin: 0 0 12px; }

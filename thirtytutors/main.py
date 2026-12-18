@@ -23,7 +23,17 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import live_session, memory, quizzes, routes_api, routes_pages, speech_detection
+from . import (
+    diagnostics,
+    live_session,
+    memory,
+    quizzes,
+    routes_api,
+    routes_app_settings,
+    routes_game,
+    routes_pages,
+    speech_detection,
+)
 from .constants import ASSETS_DIR
 from .profiles_store import migrate_legacy_model_name, migrate_legacy_profile_state
 
@@ -46,6 +56,9 @@ async def _warm_up_speaker_models(app: FastAPI):
     cost on a machine's very first run. Kicked off as a background task so
     it never blocks the app from actually starting up.
     """
+    diagnostics.setup()
+    diagnostics.start_watchdog()
+
     # Initialize DB at server boot
     memory.init_db()
     quizzes.init_db()
@@ -69,12 +82,17 @@ async def _warm_up_speaker_models(app: FastAPI):
 
     yield  # Hand control back to FastAPI so the server starts listening
 
+    diagnostics.stop_watchdog()
+
 
 app = FastAPI(lifespan=_warm_up_speaker_models)
 
 app.include_router(routes_pages.router)
 app.include_router(routes_api.router)
+app.include_router(routes_game.router)
+app.include_router(routes_app_settings.router)
 app.include_router(live_session.router)
+app.include_router(diagnostics.router)
 
 
 @app.middleware("http")
@@ -88,7 +106,8 @@ async def _disable_static_caching(request: Request, call_next):
     response as non-cacheable ensures frontend changes always show up on
     the next launch.
     """
-    response = await call_next(request)
+    with diagnostics.request_scope(request.method, request.url.path):
+        response = await call_next(request)
     path = request.url.path
     if not path.startswith("/api/") and path != "/ws/session":
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -102,7 +121,7 @@ async def _disable_static_caching(request: Request, call_next):
 #
 # Two different physical locations back the same URL space the frontend
 # expects:
-#  - /avatar, /voices, /photos, /marketing come from ASSETS_DIR (see
+#  - /avatar, /voices, /photos, /marketing, /game_assets come from ASSETS_DIR (see
 #    constants.py) - downloaded by `thirtytutors setup`/first run (cli.py),
 #    not bundled in the pip package.
 #  - Everything else (UI/styles, UI/scripts, vendor/, pcm-processor.js,
@@ -140,7 +159,7 @@ async def favicon():
 # Pre-creating each directory (even empty) below means check_config()
 # always finds something to stat, so a still-missing individual file just
 # 404s normally and quietly instead.
-for _kind in ("avatar", "voices", "photos", "marketing"):
+for _kind in ("avatar", "voices", "photos", "marketing", "game"):
     (ASSETS_DIR / _kind).mkdir(parents=True, exist_ok=True)
 
 app.mount(
@@ -162,6 +181,11 @@ app.mount(
     "/marketing",
     StaticFiles(directory=str(ASSETS_DIR / "marketing"), check_dir=False),
     name="marketing_assets",
+)
+app.mount(
+    "/game_assets",
+    StaticFiles(directory=str(ASSETS_DIR / "game"), check_dir=False),
+    name="game_assets",
 )
 avatar_test_dir = STATIC_DIR / "UI" / "avatar_test"
 if avatar_test_dir.exists():

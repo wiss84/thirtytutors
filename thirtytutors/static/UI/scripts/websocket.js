@@ -158,7 +158,7 @@ function connectWebSocket() {
       appendOrCreateBubble('tutor', msg.text);
     } else if (msg.type === 'turn_complete') {
       finalizeTurnBubbles();
-      talkHint.textContent = 'Hold to speak';
+      talkHint.textContent = t('learning.talk_hint');
       noteConversationActivity();
     } else if (msg.type === 'mood_change') {
       if (window.setAvatarMood) window.setAvatarMood(msg.mood);

@@ -31,8 +31,10 @@ from .constants import DATA_DIR
 from .updater import (
     check_app_update,
     check_assets_update,
+    check_game_assets_update,
     check_marketing_assets_update,
     download_and_extract_assets,
+    download_and_extract_game_assets,
     download_and_extract_marketing_assets,
 )
 
@@ -256,6 +258,14 @@ def run_setup(force: bool = False) -> None:
         console.print(
             f"[yellow]Could not download marketing assets - the landing page's video/gif elements will 404: {e}[/yellow]"
         )
+    try:
+        download_and_extract_game_assets(force=force, console=console)
+    except Exception as e:
+        # Same reasoning as the marketing assets above: the game world is
+        # optional, so a failed download never stops the app from starting.
+        # It is retried on the next launch (see _setup_already_done) and
+        # can also be downloaded from the app's update screen.
+        console.print(f"[yellow]Could not download the game world files - the game will not load: {e}[/yellow]")
     _create_desktop_shortcut(console)
 
     _SETUP_MARKER.write_text("1", encoding="utf-8")
@@ -291,7 +301,11 @@ def _setup_already_done() -> bool:
     """
     if not _SETUP_MARKER.is_file():
         return False
-    return not check_assets_update()["update_available"] and not check_marketing_assets_update()["update_available"]
+    return (
+        not check_assets_update()["update_available"]
+        and not check_marketing_assets_update()["update_available"]
+        and not check_game_assets_update()["update_available"]
+    )
 
 
 def _print_app_update_notice(console) -> None:

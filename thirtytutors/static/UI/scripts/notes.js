@@ -18,7 +18,7 @@ function formatTimestamp(value) {
   // ISO string - Date() handles both, but only multiply the numeric case.
   const date = typeof value === 'number' ? new Date(value * 1000) : new Date(value);
   if (isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return i18n.formatShortDate(date);
 }
 
 function renderNotesList(container, items, emptyText, renderItem) {
@@ -48,7 +48,7 @@ async function openNotesModal(profileId, conversationId, label) {
   if (!res.ok) return;
   const data = await res.json();
 
-  renderNotesList(notesVocabList, data.vocab_mistakes, 'Nothing tracked yet - this fills in as the rolling summary runs.', (v) => {
+  renderNotesList(notesVocabList, data.vocab_mistakes, t('notes.empty_vocab'), (v) => {
     const el = document.createElement('div');
     el.className = 'notes-item';
     const title = document.createElement('div');
@@ -62,12 +62,12 @@ async function openNotesModal(profileId, conversationId, label) {
     }
     const meta = document.createElement('div');
     meta.className = 'notes-item-meta';
-    meta.textContent = `seen ${v.occurrences}x - last ${formatTimestamp(v.last_seen_ts)}`;
+    meta.textContent = t('notes.seen_meta', { count: i18n.formatNumber(v.occurrences), last: formatTimestamp(v.last_seen_ts) });
     el.appendChild(meta);
     return el;
   });
 
-  renderNotesList(notesLessonList, data.lesson_log, 'No lesson log entries yet.', (l) => {
+  renderNotesList(notesLessonList, data.lesson_log, t('notes.empty_lessons'), (l) => {
     const el = document.createElement('div');
     el.className = 'notes-item';
     const meta = document.createElement('div');

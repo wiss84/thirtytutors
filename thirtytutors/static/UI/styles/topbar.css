@@ -65,7 +65,7 @@
   border-radius: 50%;
   background: var(--text-muted);
   transition: background 0.3s ease;
-  margin-left: 14px;
+  margin-inline-start: 14px;
 }
 /* green=connected, red=connecting/reconnecting, gray=unavailable (both
    configured models exhausted - see live_session.py's ws_session) */
@@ -78,7 +78,7 @@
   font-weight: 400;
   font-size: 0.78rem;
   color: var(--text-muted);
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 #profileControl {
@@ -114,6 +114,59 @@
 }
 .pill-btn:hover { border-color: var(--accent); }
 
+/* --- Direction helpers --- */
+
+/* Icons that point the way of reading (back arrows, chevrons) carry this class and flip in right-to-left languages. */
+[dir="rtl"] .mirror-rtl { display: inline-block; transform: scaleX(-1); }
+
+/* --- Language button and its list (see languageMenu.js) --- */
+
+#languageWrap {
+  position: relative;
+}
+
+.language-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  min-width: 200px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  z-index: 60;
+}
+.language-dropdown.visible { display: block; }
+
+.language-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  text-align: start;
+  cursor: pointer;
+}
+.language-item:hover,
+.language-item:focus-visible { background: var(--panel-raised); }
+.language-item.active { color: var(--accent); font-weight: 600; }
+.language-english {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 /* --- Session status indicator (topbar, next to connection dot) --- */
 
 .session-status {
@@ -121,7 +174,7 @@
   font-weight: 400;
   font-size: 0.72rem;
   color: var(--text-muted);
-  margin-left: 4px;
+  margin-inline-start: 4px;
   opacity: 0;
   transition: opacity 0.4s ease;
 }
@@ -145,7 +198,7 @@
 .update-badge-count {
   position: absolute;
   top: -2px;
-  right: -4px;
+  inset-inline-end: -4px;
   min-width: 15px;
   height: 15px;
   padding: 0 3px;
@@ -167,7 +220,7 @@
   display: none;
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  inset-inline-end: 0;
   width: 260px;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -232,7 +285,7 @@
 .update-notification-item {
   display: block;
   width: 100%;
-  text-align: left;
+  text-align: start;
   background: var(--panel-raised);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -279,12 +332,12 @@
   font-family: var(--font-display);
   font-size: 1.05rem;
   margin: 0 0 12px;
-  padding-right: 20px;
+  padding-inline-end: 20px;
 }
 #closeUpdateDetailBtn {
   position: absolute;
   top: 14px;
-  right: 14px;
+  inset-inline-end: 14px;
 }
 
 /* --- Update detail modal: progress bar - shown only while a download

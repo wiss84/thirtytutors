@@ -4,7 +4,7 @@
 
 #sidebar {
   background: var(--panel);
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   padding: 20px 16px;
   overflow-y: auto;
 }

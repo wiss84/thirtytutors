@@ -4,6 +4,7 @@ memory.SUMMARY_FOLD_EVERY_N_TURNS turns) and once more on disconnect.
 """
 
 import json
+import logging
 import traceback
 
 from google.genai import types
@@ -11,6 +12,8 @@ from google.genai import types
 from . import memory, retry
 from .constants import SUMMARY_MODEL
 from .profiles_store import get_client_for_key
+
+logger = logging.getLogger(__name__)
 
 
 def summarize_conversation(conversation_id: str, student_name: str, api_key: str | None) -> None:
@@ -75,6 +78,7 @@ def summarize_conversation(conversation_id: str, student_name: str, api_key: str
             config=types.GenerateContentConfig(response_mime_type="application/json"),
             label=f"summarize_conversation/{conversation_id}",
         )
+        logger.info("[summarize_conversation/%s] model call succeeded", conversation_id)
         raw_text = (getattr(response, "text", None) or "").strip()
         if not raw_text:
             return

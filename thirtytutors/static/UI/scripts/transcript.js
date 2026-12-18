@@ -54,7 +54,7 @@ function showError(text) {
 // message, not whatever a real error may have replaced it with since.
 function showWaitingIndicator(active) {
   if (active) {
-    showStatusToast("Still waiting on the tutor - this can take a moment...", 'info', false);
+    showStatusToast(t('learning.still_waiting'), 'info', false);
   } else if (statusToast.classList.contains('info')) {
     hideStatusToast();
   }
@@ -77,14 +77,14 @@ function setModelLampState(state, modelId) {
   if (state === 'connected' && modelId) {
     modelNameText.textContent = modelLabels[modelId] || modelId;
   } else if (state === 'unavailable') {
-    modelNameText.textContent = 'No available models';
+    modelNameText.textContent = t('learning.no_models');
   } else {
     modelNameText.textContent = '';
   }
 }
 
 function showSessionStatus(resumed) {
-  sessionStatusText.textContent = resumed ? '\u21BB resumed session' : '\u2726 fresh session';
+  sessionStatusText.textContent = resumed ? `\u21BB ${t('learning.session_resumed')}` : `\u2726 ${t('learning.session_fresh')}`;
   sessionStatusText.classList.add('visible');
   clearTimeout(sessionStatusTimer);
   sessionStatusTimer = setTimeout(() => sessionStatusText.classList.remove('visible'), 4000);
@@ -101,8 +101,9 @@ function appendOrCreateBubble(who, textChunk) {
     bubble.className = `bubble ${who === 'mine' ? 'mine' : 'tutor'}`;
     const label = document.createElement('span');
     label.className = 'speaker-label';
-    label.textContent = who === 'mine' ? (currentProfile ? currentProfile.name : 'You') : (currentVoiceAlias || 'Tutor');
+    label.textContent = who === 'mine' ? (currentProfile ? currentProfile.name : t('learning.you')) : (currentVoiceAlias || t('learning.tutor'));
     const body = document.createElement('span');
+    body.dir = 'auto';
     body.textContent = textChunk;
     bubble.appendChild(label);
     bubble.appendChild(body);
@@ -122,8 +123,9 @@ function renderHistoryBubble(who, text) {
   bubble.className = `bubble ${who === 'mine' ? 'mine' : 'tutor'}`;
   const label = document.createElement('span');
   label.className = 'speaker-label';
-  label.textContent = who === 'mine' ? (currentProfile ? currentProfile.name : 'You') : (currentVoiceAlias || 'Tutor');
+  label.textContent = who === 'mine' ? (currentProfile ? currentProfile.name : t('learning.you')) : (currentVoiceAlias || t('learning.tutor'));
   const body = document.createElement('span');
+  body.dir = 'auto';
   body.textContent = text;
   bubble.appendChild(label);
   bubble.appendChild(body);
@@ -144,7 +146,7 @@ function renderConversationTranscript(turns) {
   if (tutorTurns.length === 0) {
     const fresh = document.createElement('div');
     fresh.id = 'emptyState';
-    fresh.textContent = 'Hold the button below and start speaking.';
+    fresh.textContent = t('learning.empty_state');
     transcriptArea.appendChild(fresh);
     return;
   }

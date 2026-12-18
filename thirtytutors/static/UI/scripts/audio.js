@@ -311,7 +311,7 @@ function notifySocketClosed() {
   // "recording" locally, same UI state as a normal release.
   isRecording = false;
   talkBtn.classList.remove('recording');
-  talkHint.textContent = 'Hold to speak';
+  talkHint.textContent = t('learning.talk_hint');
   if (pcmBufferedSamples > 0) {
     const combined = new Float32Array(pcmBufferedSamples);
     let offset = 0;
@@ -336,18 +336,16 @@ window.clearPendingReplayTurn = clearPendingReplayTurn;
 
 async function startRecording() {
   if (isRecording) return;
-  if (quizActive) { showError('Finish or skip the quiz to use push-to-talk.'); return; }
-  if (handsFreeActive) { showError('Turn off hands-free mode to use push-to-talk.'); return; }
-  if (isTutorSpeaking()) { showError('Wait for the tutor to finish speaking.'); return; }
-  if (!ws || ws.readyState !== WebSocket.OPEN) { showError('Not connected yet.'); return; }
+  if (quizActive) { showError(t('learning.err_quiz_push_to_talk')); return; }
+  if (handsFreeActive) { showError(t('learning.err_hands_free_on')); return; }
+  if (isTutorSpeaking()) { showError(t('learning.err_tutor_speaking')); return; }
+  if (!ws || ws.readyState !== WebSocket.OPEN) { showError(t('learning.err_not_connected')); return; }
   showError('');
 
   try {
     await ensureMicReady();
   } catch (e) {
-    showError(e && e.message === 'mic-permission-timeout'
-      ? "Microphone access didn't respond - check your OS's microphone privacy settings for this app."
-      : 'Could not access the microphone.');
+    showError(e && e.message === 'mic-permission-timeout' ? t('learning.err_mic_timeout') : t('learning.err_mic_failed'));
     console.error(e);
     micReadyPromise = null; // allow a retry on the next press
     return;
@@ -360,7 +358,7 @@ async function startRecording() {
   isRecording = true;
   ws.send(JSON.stringify({ type: 'start_turn' }));
   talkBtn.classList.add('recording');
-  talkHint.textContent = 'Listening...';
+  talkHint.textContent = t('learning.talk_listening');
 }
 
 function stopRecording() {
@@ -373,7 +371,7 @@ function stopRecording() {
     ws.send(JSON.stringify({ type: 'turn_complete' }));
     pendingReplayChunks = []; // turn completed normally - nothing left to replay
   }
-  talkHint.textContent = 'Waiting for reply...';
+  talkHint.textContent = t('learning.talk_waiting');
 }
 
 talkBtn.addEventListener('mousedown', startRecording);
@@ -413,16 +411,14 @@ document.addEventListener('keyup', (e) => {
 // explicit click, never automatically.
 async function setHandsFreeActive(active) {
   if (active) {
-    if (isRecording) { showError('Release push-to-talk before going hands-free.'); return; }
-    if (!ws || ws.readyState !== WebSocket.OPEN) { showError('Not connected yet.'); return; }
+    if (isRecording) { showError(t('learning.err_release_push_to_talk')); return; }
+    if (!ws || ws.readyState !== WebSocket.OPEN) { showError(t('learning.err_not_connected')); return; }
     showError('');
 
     try {
       await ensureMicReady();
     } catch (e) {
-      showError(e && e.message === 'mic-permission-timeout'
-        ? "Microphone access didn't respond - check your OS's microphone privacy settings for this app."
-        : 'Could not access the microphone.');
+      showError(e && e.message === 'mic-permission-timeout' ? t('learning.err_mic_timeout') : t('learning.err_mic_failed'));
       console.error(e);
       micReadyPromise = null; // allow a retry on the next attempt
       return;
@@ -433,13 +429,13 @@ async function setHandsFreeActive(active) {
     hfBuffer = [];
     hfBufferedSamples = 0;
     handsFreeBtn.classList.add('live');
-    handsFreeBtn.title = 'Hands-free listening (live - click to mute)';
+    handsFreeBtn.title = t('learning.hands_free_live');
     ws.send(JSON.stringify({ type: 'handsfree_start' }));
   } else {
     handsFreeActive = false;
     flushHfBuffer(true);
     handsFreeBtn.classList.remove('live');
-    handsFreeBtn.title = 'Hands-free listening (muted - click to unmute)';
+    handsFreeBtn.title = t('learning.hands_free_muted');
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'handsfree_stop' }));
     }
@@ -447,7 +443,7 @@ async function setHandsFreeActive(active) {
 }
 
 handsFreeBtn.addEventListener('click', () => {
-  if (quizActive) { showError('Finish or skip the quiz to use hands-free mode.'); return; }
+  if (quizActive) { showError(t('learning.err_quiz_hands_free')); return; }
   if (!handsFreeActive) {
     // Gate on the hands-free-setup page (mic calibration + voice enrollment
     // + per-mic threshold test) before ever opening a hands-free session -

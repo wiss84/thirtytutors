@@ -13,6 +13,7 @@
  */
 
 let languagesPromise = null;
+let loadedLanguages = [];
 
 function loadLanguages() {
   // Fetched once and shared across every input on the page, and across
@@ -22,11 +23,47 @@ function loadLanguages() {
   if (!languagesPromise) {
     languagesPromise = fetch('/api/languages')
       .then((r) => r.json())
-      .then((data) => data.languages || [])
+      .then((data) => {
+        loadedLanguages = data.languages || [];
+        return loadedLanguages;
+      })
       .catch(() => []); // fails open - a missing suggestion list should never block typing a language name manually
   }
   return languagesPromise;
 }
+
+// The names in the list are English and are what the app stores and sends to the model. The interface shows them
+// through the messages `language.<slug>` of the page's language (the English name when it has none), and a person may
+// type either form.
+
+function languageSlug(name) {
+  return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function normalizeLanguageText(text) {
+  return String(text).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+// The name of a language as the interface shows it: `english` is a stored name (a list entry or free text).
+function languageLabel(english) {
+  if (!english) return '';
+  const key = `language.${languageSlug(english)}`;
+  return window.i18n.has(key) ? window.t(key) : english;
+}
+
+// The name to store for what is in a language input: the English list entry that the text names in English or in the
+// interface language, else the text as typed.
+function resolveLanguageName(text) {
+  const typed = normalizeLanguageText(text);
+  if (!typed) return '';
+  const entry = loadedLanguages.find(
+    (name) => normalizeLanguageText(name) === typed || normalizeLanguageText(languageLabel(name)) === typed,
+  );
+  return entry || String(text).trim();
+}
+
+window.languageLabel = languageLabel;
+window.resolveLanguageName = resolveLanguageName;
 
 function attachLanguageAutocomplete(inputEl) {
   if (!inputEl || inputEl.dataset.langAutocompleteAttached) return;
@@ -44,7 +81,10 @@ function attachLanguageAutocomplete(inputEl) {
 
   let allLanguages = [];
   loadLanguages().then((list) => {
-    allLanguages = list;
+    const collator = new Intl.Collator(window.i18n.locale);
+    allLanguages = list
+      .map((english) => ({ english, label: languageLabel(english) }))
+      .sort((a, b) => collator.compare(a.label, b.label));
   });
 
   let matches = [];
@@ -55,6 +95,15 @@ function attachLanguageAutocomplete(inputEl) {
     dropdown.innerHTML = '';
     matches = [];
     activeIndex = -1;
+  }
+
+  // Puts a suggestion in the input (its name in the interface language). The page's own input handlers run first (e.g. get_started's Next-button
+  // gating on nativeLanguageInput, which should fire the same way it would for a person typing); this
+  // dropdown's own input handler would reopen the list for the text just chosen, so the list is closed last.
+  function choose(label) {
+    inputEl.value = label;
+    inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    close();
   }
 
   function render() {
@@ -68,12 +117,7 @@ function attachLanguageAutocomplete(inputEl) {
       // blur handler below closing the dropdown first.
       item.addEventListener('mousedown', (e) => {
         e.preventDefault();
-        inputEl.value = lang;
-        close();
-        // So any existing input-driven validation already on the page
-        // (e.g. get_started's Next-button gating on nativeLanguageInput)
-        // still fires the same way it would for a person typing.
-        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        choose(lang);
       });
       dropdown.appendChild(item);
     });
@@ -81,7 +125,7 @@ function attachLanguageAutocomplete(inputEl) {
   }
 
   function updateMatches() {
-    const query = inputEl.value.trim().toLowerCase();
+    const query = normalizeLanguageText(inputEl.value);
     if (!query) {
       matches = [];
       activeIndex = -1;
@@ -89,18 +133,21 @@ function attachLanguageAutocomplete(inputEl) {
       return;
     }
     // "Starts with" matches first (most relevant to what's being typed),
-    // then "contains" matches, each group alphabetical (allLanguages is
-    // already sorted - see languages.py) - capped so the list stays
-    // scannable rather than dumping the whole ~95-entry list for a
-    // single-letter query.
+    // then "contains" matches, each group alphabetical in the interface
+    // language - capped so the list stays scannable rather than dumping
+    // the whole ~95-entry list for a single-letter query. A name matches by
+    // its interface-language form or its English form.
     const startsWith = [];
     const contains = [];
-    for (const lang of allLanguages) {
-      const lower = lang.toLowerCase();
-      if (lower.startsWith(query)) startsWith.push(lang);
-      else if (lower.includes(query)) contains.push(lang);
+    for (const { english, label } of allLanguages) {
+      const labelText = normalizeLanguageText(label);
+      const englishText = normalizeLanguageText(english);
+      if (labelText.startsWith(query) || englishText.startsWith(query)) startsWith.push(label);
+      else if (labelText.includes(query) || englishText.includes(query)) contains.push(label);
     }
     matches = [...startsWith, ...contains].slice(0, 8);
+    // Text that is already exactly one language needs no suggestion.
+    if (matches.length === 1 && normalizeLanguageText(matches[0]) === query) matches = [];
     activeIndex = -1;
     render();
   }
@@ -122,9 +169,7 @@ function attachLanguageAutocomplete(inputEl) {
     } else if (e.key === 'Enter') {
       if (activeIndex >= 0) {
         e.preventDefault();
-        inputEl.value = matches[activeIndex];
-        close();
-        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        choose(matches[activeIndex]);
       }
     } else if (e.key === 'Escape') {
       close();

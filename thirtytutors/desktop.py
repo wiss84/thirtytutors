@@ -43,6 +43,7 @@ from pathlib import Path
 import uvicorn
 import webview
 
+from . import console_output
 from .main import app  # reuse the exact same FastAPI app defined in main.py
 
 # pywebview's icon= param wants a .ico on Windows and a .icns on macOS (per
@@ -175,6 +176,7 @@ def run(host: str = "127.0.0.1", port: int = 8000) -> None:
     webview.start() returning - see _shut_down_server_gracefully.
     """
     webview.settings["ALLOW_DOWNLOADS"] = True  # off by default in pywebview - without this, downloads silently do nothing
+    console_output.install()  # before uvicorn builds its log handlers, so they write to the non-blocking streams
 
     if not _wait_for_port_free(host, port):
         print(f"[desktop] {host}:{port} still in use after waiting - starting anyway, uvicorn will report the real error")
@@ -210,7 +212,7 @@ def run(host: str = "127.0.0.1", port: int = 8000) -> None:
     webview.start(
         private_mode=False,
         icon=str(ICON_PATH) if ICON_PATH.exists() else None,
-        debug=False,  # Turn on for debugging.
+        debug=False,  # Turn on for browser console debugging.
     )
 
     # The window is fully closed at this point - either the user closed it,

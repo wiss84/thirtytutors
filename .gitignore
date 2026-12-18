@@ -32,7 +32,15 @@ Thumbs.db
 design_plans/
 debugging_server_errors/
 thirtytutors/static/UI/avatar_test/
-thirtytutors/static/UI/game_test/
+
+# The 3D game (thirtytutors/static/UI/game_test) is tracked; these folders of it are not. They hold the Blender
+# scripts, the working notes, the raw Mixamo animation files, the release zips and the source models.
+thirtytutors/static/UI/game_test/blender_scripts/
+thirtytutors/static/UI/game_test/design_docs/
+thirtytutors/static/UI/game_test/Game_FBX_Animations/
+thirtytutors/static/UI/game_test/legacy/
+thirtytutors/static/UI/game_test/release_assets/
+thirtytutors/static/UI/game_test/rooms_scenes_models/
 ThirtyTutors.bat
 Test_suite.bat
 packaging/

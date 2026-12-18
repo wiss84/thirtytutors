@@ -4,11 +4,11 @@
 <span class="app-name-text">ThirtyTutors</span>
 {% endblock %}
 
-{% block title %}ThirtyTutors AI - Learn a language, out loud{% endblock %}
+{% block title %}{{ t('landing.page_title') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="/UI/styles/modals.css?v=1" />
-<link rel="stylesheet" href="/UI/styles/landing.css?v=1" />
+<link rel="stylesheet" href="/UI/styles/landing.css?v=3" />
 {% endblock %}
 
 {% block content %}
@@ -16,12 +16,12 @@
 
   <section id="heroSection">
     <div id="heroCopy">
-      <span class="eyebrow">Self-hosted &middot; free-tier &middot; no subscriptions</span>
-      <h1>Learn a language by <em>talking</em>, not tapping.</h1>
-      <p class="hero-sub">A real-time, voice-first AI tutor with a face - running on your own machine, not someone else's cloud. No account, no monthly fee, nothing about your conversations ever leaves your computer.</p>
+      <span class="eyebrow">{{ t('landing.hero_eyebrow') }}</span>
+      <h1>{{ t_html('landing.hero_title') }}</h1>
+      <p class="hero-sub">{{ t('landing.hero_sub') }}</p>
       <div id="heroCta">
-        <button id="heroCtaBtn" class="primary-btn" type="button">Get started</button>
-        <a href="#tutorsSection" class="secondary-btn">Meet the tutors</a>
+        <button id="heroCtaBtn" class="primary-btn" type="button">{{ t('landing.get_started') }}</button>
+        <a href="#tutorsSection" class="secondary-btn">{{ t('landing.meet_tutors') }}</a>
       </div>
     </div>
     <div id="heroVisual">
@@ -40,25 +40,40 @@
     </div>
   </section>
 
-  <section id="academySection">
-    <img src="/ThirtyTutors_Academy.webp" alt="ThirtyTutors Academy" id="academyImage" />
-    <div id="academyCopy">
-      <span class="eyebrow">How it works</span>
-      <h2>One tutor. Every conversation.</h2>
-      <p>Pick a scenario and a difficulty, then just start talking. Your tutor keeps pace with you, quizzes you on what's already come up, and brings your mistakes back around later.</p>
+  <section id="gameSection">
+    <div id="gameCopy">
+      <span class="eyebrow">{{ t('landing.game_eyebrow') }}</span>
+      <h2>{{ t('landing.game_title') }}</h2>
+      <p>{{ t('landing.game_text') }}</p>
       <ul class="academy-points">
-        <li>Real-time spoken conversation, not scripted phrase drills</li>
-        <li>Spaced-repetition vocabulary review, built in</li>
-        <li>Runs on your machine, on the free Gemini API tier</li>
+        <li>{{ t('landing.game_point_1') }}</li>
+        <li>{{ t('landing.game_point_2') }}</li>
+        <li>{{ t('landing.game_point_3') }}</li>
+      </ul>
+      <button id="gameWorldCtaBtn" class="primary-btn" type="button">{{ t('landing.game_open') }}</button>
+    </div>
+    <img src="/game_test/loading_screenshot.jpg" alt="{{ t('landing.game_image_alt') }}" id="gameImage" />
+  </section>
+
+  <section id="academySection">
+    <img src="/ThirtyTutors_Academy.webp" alt="{{ t('landing.academy_image_alt') }}" id="academyImage" />
+    <div id="academyCopy">
+      <span class="eyebrow">{{ t('landing.how_eyebrow') }}</span>
+      <h2>{{ t('landing.how_title') }}</h2>
+      <p>{{ t('landing.how_text') }}</p>
+      <ul class="academy-points">
+        <li>{{ t('landing.how_point_1') }}</li>
+        <li>{{ t('landing.how_point_2') }}</li>
+        <li>{{ t('landing.how_point_3') }}</li>
       </ul>
     </div>
   </section>
 
   <section id="danceSection">
     <div id="danceCopy">
-      <span class="eyebrow">Celebrate LEARNING MILESTONES</span>
-      <h2>Milestones get a victory lap, not just a checkmark.</h2>
-      <p>Cross a streak, wrap up a tough lesson, or hit a new milestone, Stop and celebrate your hard work, you deserve a victory dance.</p>
+      <span class="eyebrow">{{ t('landing.milestones_eyebrow') }}</span>
+      <h2>{{ t('landing.milestones_title') }}</h2>
+      <p>{{ t('landing.milestones_text') }}</p>
     </div>
     <div id="danceVisual">
       <div id="danceVisualGlow"></div>
@@ -71,22 +86,22 @@
   </section>
 
   <section id="tutorsSection">
-    <span class="eyebrow">Choose your tutor</span>
-    <h2>30 tutors, 30 voices</h2>
-    <p class="tutors-sub">Every tutor has its own face, voice, and tone - pick whoever you click with.</p>
+    <span class="eyebrow">{{ t('landing.tutors_eyebrow') }}</span>
+    <h2>{{ t('landing.tutors_title') }}</h2>
+    <p class="tutors-sub">{{ t('landing.tutors_sub') }}</p>
   </section>
   <div id="tutorMarqueeWrap">
     <div id="tutorMarqueeTrack"></div>
   </div>
 
   <section id="finalCtaSection">
-    <h2 id="finalCtaHeadline">Ready when you are.</h2>
-    <button id="finalCtaBtn" class="primary-btn" type="button">Get started</button>
+    <h2 id="finalCtaHeadline">{{ t('landing.final_title') }}</h2>
+    <button id="finalCtaBtn" class="primary-btn" type="button">{{ t('landing.get_started') }}</button>
   </section>
 
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="/UI/scripts/landing.js?v=1"></script>
+<script src="/UI/scripts/landing.js?v=3"></script>
 {% endblock %}

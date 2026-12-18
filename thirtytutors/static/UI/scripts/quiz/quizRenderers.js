@@ -27,7 +27,7 @@ function renderMultipleChoiceSlide(item, existingAnswer, readOnly, onAnswer) {
     broken.className = 'quiz-slide-broken';
     const msg = document.createElement('p');
     msg.className = 'quiz-prompt';
-    msg.textContent = "This slide couldn't load properly - use Skip or Back to continue.";
+    msg.textContent = t('quiz.broken_slide');
     broken.appendChild(msg);
     console.error('[quizRenderers] malformed item, skipping render:', item);
     return broken;
@@ -35,6 +35,7 @@ function renderMultipleChoiceSlide(item, existingAnswer, readOnly, onAnswer) {
 
   const prompt = document.createElement('p');
   prompt.className = 'quiz-prompt';
+  prompt.dir = 'auto';
   prompt.textContent = questionText;
   wrap.appendChild(prompt);
 
@@ -45,6 +46,7 @@ function renderMultipleChoiceSlide(item, existingAnswer, readOnly, onAnswer) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'quiz-choice';
+    btn.dir = 'auto';
     btn.textContent = choiceText;
 
     if (readOnly) {

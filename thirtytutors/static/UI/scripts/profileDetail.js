@@ -17,6 +17,7 @@ const profileDetailLanguages = document.getElementById('profileDetailLanguages')
 const micSelect = document.getElementById('micSelect');
 const refreshMicsBtn = document.getElementById('refreshMicsBtn');
 const learnNewLanguageBtn = document.getElementById('learnNewLanguageBtn');
+const gameWorldBtn = document.getElementById('gameWorldBtn');
 const closeProfileDetailBtn = document.getElementById('closeProfileDetailBtn');
 
 let currentDetailProfile = null;
@@ -41,11 +42,11 @@ async function loadMicsForProfile(profile) {
 
   const devices = await navigator.mediaDevices.enumerateDevices();
   const mics = dedupeMicsByGroup(devices.filter((d) => d.kind === 'audioinput'));
-  micSelect.innerHTML = '<option value="">Default microphone</option>';
+  micSelect.replaceChildren(new Option(t('mic.default'), ''));
   mics.forEach((d, i) => {
     const opt = document.createElement('option');
     opt.value = d.deviceId;
-    opt.textContent = d.label || `Microphone ${i + 1}`;
+    opt.textContent = d.label || t('mic.numbered', { number: i + 1 });
     micSelect.appendChild(opt);
   });
   if (profile.mic_device_id && mics.some((d) => d.deviceId === profile.mic_device_id)) {
@@ -184,7 +185,7 @@ function waitForFirstAudioFrame(samplesRef) {
 
 async function calibrateMic(profile) {
   calibrateMicBtn.disabled = true;
-  calibrateMicStatus.textContent = 'Stay quiet for a couple seconds...';
+  calibrateMicStatus.textContent = t('mic.stay_quiet');
 
   let context, stream, workletNode;
   let samples = [];
@@ -211,7 +212,7 @@ async function calibrateMic(profile) {
     let total = 0;
     samples.forEach((s) => { total += s.length; });
     if (total === 0) {
-      calibrateMicStatus.textContent = "This mic isn't delivering audio - check it's not muted/disabled, then try again.";
+      calibrateMicStatus.textContent = t('mic.no_audio');
       return;
     }
     const combined = new Float32Array(total);
@@ -233,10 +234,10 @@ async function calibrateMic(profile) {
       body: JSON.stringify({ mic_calibrations: calibrations }),
     });
     currentDetailProfile.mic_calibrations = calibrations;
-    calibrateMicStatus.textContent = `Calibrated (threshold ${threshold.toFixed(4)}) - takes effect on your next hands-free session.`;
+    calibrateMicStatus.textContent = t('mic.calibrated', { threshold: i18n.formatNumber(threshold, { minimumFractionDigits: 4, maximumFractionDigits: 4 }) });
   } catch (e) {
     console.error(e);
-    calibrateMicStatus.textContent = 'Calibration failed - check microphone access and try again.';
+    calibrateMicStatus.textContent = t('mic.calibration_failed');
   } finally {
     calibrateMicBtn.disabled = false;
   }
@@ -283,7 +284,7 @@ function renderLanguageRows(profile, conversations) {
     const empty = document.createElement('p');
     empty.className = 'field-hint';
     empty.style.margin = '0 0 4px';
-    empty.textContent = 'No languages yet - add one below.';
+    empty.textContent = t('profile_detail.no_calls');
     profileDetailLanguages.appendChild(empty);
     return;
   }
@@ -292,7 +293,7 @@ function renderLanguageRows(profile, conversations) {
     const row = document.createElement('div');
     row.className = 'conv-row';
 
-    const label = conv.name || conv.config?.target_language || 'Language';
+    const label = conv.name || languageLabel(conv.config?.target_language) || t('profile_detail.language_fallback');
 
     const btn = document.createElement('button');
     btn.className = 'conv-option';
@@ -304,7 +305,7 @@ function renderLanguageRows(profile, conversations) {
     const notesBtn = document.createElement('button');
     notesBtn.className = 'conv-notes-btn';
     notesBtn.type = 'button';
-    notesBtn.title = 'View notes for this language';
+    notesBtn.title = t('profile_detail.view_notes');
     notesBtn.textContent = '📝';
     notesBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -314,7 +315,7 @@ function renderLanguageRows(profile, conversations) {
     const quizModeBtn = document.createElement('button');
     quizModeBtn.className = 'conv-quiz-btn';
     quizModeBtn.type = 'button';
-    quizModeBtn.title = 'Test yourself on this language';
+    quizModeBtn.title = t('profile_detail.test_yourself');
     quizModeBtn.textContent = '🧩';
     quizModeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -324,11 +325,11 @@ function renderLanguageRows(profile, conversations) {
     const renameBtn = document.createElement('button');
     renameBtn.className = 'conv-rename-btn';
     renameBtn.type = 'button';
-    renameBtn.title = 'Rename';
+    renameBtn.title = t('profile_detail.rename');
     renameBtn.textContent = '\u270E';
     renameBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      const name = prompt('Rename language', label);
+      const name = prompt(t('profile_detail.rename_prompt'), label);
       if (name === null) return;
       const trimmed = name.trim();
       if (!trimmed) return;
@@ -339,11 +340,11 @@ function renderLanguageRows(profile, conversations) {
     const delBtn = document.createElement('button');
     delBtn.className = 'conv-delete-btn';
     delBtn.type = 'button';
-    delBtn.title = 'Delete';
+    delBtn.title = t('profile_detail.delete');
     delBtn.textContent = '×';
     delBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (!confirm(`Delete "${label}"? This cannot be undone.`)) return;
+      if (!confirm(t('profile_detail.confirm_delete', { title: label }))) return;
       await deleteConversation(profile.id, conv.id);
       await refreshLanguageRows(profile);
     });
@@ -387,6 +388,11 @@ function closeProfileDetail() {
 closeProfileDetailBtn.addEventListener('click', closeProfileDetail);
 profileDetailOverlay.addEventListener('click', (e) => {
   if (e.target === profileDetailOverlay) closeProfileDetail();
+});
+
+gameWorldBtn.addEventListener('click', () => {
+  if (!currentDetailProfile) return;
+  window.location.href = `/game-world?profile_id=${encodeURIComponent(currentDetailProfile.id)}`;
 });
 
 learnNewLanguageBtn.addEventListener('click', () => {

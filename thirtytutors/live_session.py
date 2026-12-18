@@ -114,8 +114,19 @@ import numpy as np
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from google import genai
 from google.genai import types
+from starlette.websockets import WebSocketState
 
-from . import memory, observability, quizzes, retry, scenarios, speech_detection
+from . import (
+    diagnostics,
+    game_events,
+    game_tutor_instructions,
+    memory,
+    observability,
+    quizzes,
+    retry,
+    scenarios,
+    speech_detection,
+)
 from .constants import (
     DEFAULT_DIFFICULTY,
     DEFAULT_MIC_CALIBRATION_KEY,
@@ -123,6 +134,7 @@ from .constants import (
     DEFAULT_NATIVE_LANGUAGE,
     DEFAULT_TARGET_LANGUAGE,
     DEFAULT_VOICE,
+    GAME_CONVERSATION_KIND,
     HANDSFREE_SILENCE_RMS_THRESHOLD,
     HANDSFREE_WINDOW_BYTES,
     MODEL_OPTIONS,
@@ -138,6 +150,7 @@ from .tutor_instructions import build_system_instruction
 from .tutor_tools import MOOD_TOOL, build_quiz_tool
 
 router = APIRouter()
+log = diagnostics.log
 
 # How many reconnects (go_away or a mid-session error) within
 # RAPID_RECONNECT_WINDOW_S of each other are tolerated before ws_session
@@ -149,6 +162,8 @@ router = APIRouter()
 # window, so it never trips.
 RAPID_RECONNECT_WINDOW_S = 5.0
 RAPID_RECONNECT_LIMIT = 3
+# How long (seconds) a relay waits for its cancelled tasks to finish before it goes on.
+CANCEL_WAIT_S = 5.0
 
 # How long (seconds) live_to_browser's watchdog waits, once a turn has
 # been sent to Gemini (activity_end), before treating the silence as
@@ -255,17 +270,30 @@ def build_config(
     scenario_template = scenarios.SCENARIO_TEMPLATES.get(scenario_id, scenarios.SCENARIO_TEMPLATES[scenarios.DEFAULT_SCENARIO])
     difficulty = conv_config.get("difficulty") or DEFAULT_DIFFICULTY
 
-    system_instruction = build_system_instruction(
-        scenario_template,
-        name=name,
-        native_language=native_language,
-        target_language=target_language,
-        tutor_name=tutor_name,
-        difficulty=difficulty,
-        summary_text=summary_text,
-        review_terms=review_terms,
-        taught_vocab=taught_vocab,
-    )
+    if conv_config.get("kind") == GAME_CONVERSATION_KIND:
+        system_instruction = game_tutor_instructions.build_system_instruction(
+            name=name,
+            native_language=native_language,
+            target_language=target_language,
+            tutor_name=tutor_name,
+            difficulty=difficulty,
+            summary_text=summary_text,
+            taught_vocab=taught_vocab,
+        )
+        tools = []
+    else:
+        system_instruction = build_system_instruction(
+            scenario_template,
+            name=name,
+            native_language=native_language,
+            target_language=target_language,
+            tutor_name=tutor_name,
+            difficulty=difficulty,
+            summary_text=summary_text,
+            review_terms=review_terms,
+            taught_vocab=taught_vocab,
+        )
+        tools = [MOOD_TOOL, build_quiz_tool(native_language=native_language, target_language=target_language)]
 
     # Plain (non-transparent) resumption. transparent=True (Google's
     # documented mechanism for exactly the symptom in
@@ -298,7 +326,7 @@ def build_config(
     kwargs = {
         "response_modalities": ["AUDIO"],
         "system_instruction": system_instruction,
-        "tools": [MOOD_TOOL, build_quiz_tool(native_language=native_language, target_language=target_language)],
+        "tools": tools or None,
         "input_audio_transcription": types.AudioTranscriptionConfig(),
         "output_audio_transcription": types.AudioTranscriptionConfig(),
         "speech_config": types.SpeechConfig(
@@ -366,6 +394,13 @@ def is_dead_resumption_handle_error(e: Exception) -> bool:
     unchanged fails identically every attempt either way.
     """
     return "1008" in str(e)
+
+
+def is_idle_timeout_error(e: Exception) -> bool:
+    """Google ends a Live session that received nothing from the client for a while with a 1008 close whose
+    reason says so ("Session closed due to client inactivity")."""
+    text = str(e).lower()
+    return "1008" in text and "inactivity" in text
 
 
 class LiveSessionStalled(Exception):
@@ -854,8 +889,9 @@ async def ws_session(websocket: WebSocket):
         # own stored config doesn't already have them - the conversation is
         # the source of truth for voice/language/model once it exists.
         conv_config = dict(conv["config"])
-        patch_profile(profile_id, {"active_conversation_id": conv["id"]})
-        _record_active_day(profile)
+        if conv_config.get("kind") != GAME_CONVERSATION_KIND:
+            patch_profile(profile_id, {"active_conversation_id": conv["id"]})
+            _record_active_day(profile)
     else:
         # No profile selected yet (first-run fallback) - fully ephemeral,
         # no persisted memory, config comes straight from the init message.
@@ -920,7 +956,7 @@ async def ws_session(websocket: WebSocket):
     # connect attempt below, and every later mid-session reconnect (see
     # _connect_live_session_with_fallback).
     fallback_model = None
-    if model_name:
+    if model_name and conv_config.get("kind") != GAME_CONVERSATION_KIND:
         for candidate in MODEL_OPTIONS:
             if candidate["id"] != model_name:
                 fallback_model = candidate["id"]
@@ -948,7 +984,7 @@ async def ws_session(websocket: WebSocket):
             sender=sender,
         )
     except Exception as exc:  # noqa: BLE001
-        print(f"[ws_session] connect failed after retries/fallback: {type(exc).__name__}: {exc}")
+        log.warning(f"[ws_session] connect failed after retries/fallback: {type(exc).__name__}: {exc}")
         try:
             await websocket.send_json(
                 _connect_failure_payload(exc, f"Could not connect to the tutor: {type(exc).__name__}: {exc}")
@@ -1045,7 +1081,7 @@ async def ws_session(websocket: WebSocket):
     # it needs to survive a reconnect - a turn that was outstanding when
     # the old session died is still outstanding once its buffered audio is
     # replayed onto the new one.
-    turn_state = {"awaiting_response": False, "started_at": None, "waiting_long_sent": False}
+    turn_state = {"awaiting_response": False, "started_at": None, "waiting_long_sent": False, "listening": False}
     # Diagnostic-only counter for design_plans/issues.md #3 - see
     # flush_turn_buffer_to_memory's own comment for what this is tracking
     # and why. Reset there at the end of every completed turn, same
@@ -1212,10 +1248,12 @@ async def ws_session(websocket: WebSocket):
                             if msg_type == "start_turn":
                                 sender.clear("push-to-talk")
                                 await sender.send_activity_start()
+                                turn_state["listening"] = True
                             elif msg_type == "audio_chunk":
                                 pcm_bytes = base64.b64decode(msg["data"])
                                 await sender.send_audio(pcm_bytes, "push-to-talk")
                             elif msg_type == "turn_complete":
+                                turn_state["listening"] = False
                                 await sender.send_activity_end()
                                 turn_state["awaiting_response"] = True
                                 turn_state["started_at"] = time.monotonic()
@@ -1302,6 +1340,21 @@ async def ws_session(websocket: WebSocket):
                                     )
                                 except Exception as e:  # noqa: BLE001
                                     print(f"[browser_to_live] quiz skip injection failed: {type(e).__name__}: {e}")
+                            elif msg_type == "item_query":
+                                event_text = game_events.format_item_query(msg)
+                                if event_text is not None and not turn_state["awaiting_response"]:
+                                    await sender.send_client_content(
+                                        turns=types.Content(role="user", parts=[types.Part(text=event_text)]),
+                                        turn_complete=True,
+                                    )
+                                    turn_state["awaiting_response"] = True
+                                    turn_state["started_at"] = time.monotonic()
+                                    turn_state["waiting_long_sent"] = False
+                                    turn_buffer["user"].append(event_text)
+                                    if conv is not None:
+                                        memory.upsert_vocab_mistake(
+                                            conv["id"], game_events.item_name(msg), note="asked about in the game world"
+                                        )
                             elif msg_type == "close":
                                 return
                         except Exception as e:
@@ -1511,6 +1564,12 @@ async def ws_session(websocket: WebSocket):
                 done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
                 for task in pending:
                     task.cancel()
+                if pending:
+                    # Waited for, so that an exception a cancelled task still ended with is collected here.
+                    await asyncio.wait(pending, timeout=CANCEL_WAIT_S)
+                    for task in pending:
+                        if task.done() and not task.cancelled():
+                            task.exception()
 
                 # What ended this iteration: a task exception (something
                 # actually went wrong with the Gemini session, not just this
@@ -1528,16 +1587,42 @@ async def ws_session(websocket: WebSocket):
                         continue
                     exc = task.exception()
                     if exc is not None:
-                        if isinstance(exc, WebSocketDisconnect):
+                        # A task that fails because the browser's socket is no longer connected is a browser that
+                        # left, not a failed Gemini session: there is nothing to reconnect for.
+                        browser_gone = (
+                            websocket.client_state != WebSocketState.CONNECTED
+                            or websocket.application_state != WebSocketState.CONNECTED
+                        )
+                        if isinstance(exc, WebSocketDisconnect) or browser_gone:
                             browser_disconnected = True
                         else:
                             task_exception = task_exception or exc
-                            print(f"[ws_session] live task failed: {type(exc).__name__}: {exc}")
+                            log.warning(f"[ws_session] live task failed: {type(exc).__name__}: {exc}")
                     elif task is live_task and task.result() == "go_away":
                         go_away_closed = True
 
                 if browser_disconnected or (task_exception is None and not go_away_closed):
                     break  # browser gone, or a clean end - nothing to reconnect for
+
+                if (
+                    task_exception is not None
+                    and conv_config.get("kind") == GAME_CONVERSATION_KIND
+                    and is_idle_timeout_error(task_exception)
+                    and not turn_state["awaiting_response"]
+                    and not turn_state["listening"]
+                ):
+                    # A game session the player has not talked in for a while: it is not reconnected here. The
+                    # browser is told, this relay ends (the finally block below saves the turns and folds the
+                    # summary) and the browser connects again at the player's next T or Q. The stored resumption
+                    # handle is dropped, so that session starts from the saved summary.
+                    print("[ws_session] the game session was idle - ending it until the player talks to the tutor again.")
+                    if conv is not None:
+                        memory.clear_resumption(conv["id"])
+                    try:
+                        await websocket.send_json({"type": "session_idle"})
+                    except Exception as exc:  # noqa: BLE001
+                        print(f"[ws_session] send_json failed: {exc}")
+                    break
 
                 now = time.monotonic()
                 if last_reconnect_at is not None and (now - last_reconnect_at) < RAPID_RECONNECT_WINDOW_S:
@@ -1577,11 +1662,11 @@ async def ws_session(websocket: WebSocket):
                     reconnect_primary, reconnect_secondary = (
                         (fallback_model, model_name) if fallback_model else (model_name, None)
                     )
-                    print(f"[ws_session] reconnecting after a mid-session error - trying {reconnect_primary!r}")
+                    log.warning(f"[ws_session] reconnecting after a mid-session error - trying {reconnect_primary!r}")
                 else:
                     reconnect_primary, reconnect_secondary = model_name, fallback_model
                     reason = "a dead-resumption-handle error" if dead_handle_error else "go_away"
-                    print(f"[ws_session] reconnecting after {reason} - trying {reconnect_primary!r} (same model)")
+                    log.warning(f"[ws_session] reconnecting after {reason} - trying {reconnect_primary!r} (same model)")
 
                 if task_exception is not None and turn_state["awaiting_response"] and turn_buffer["tutor"]:
                     # The student's turn had already been fully sent to
@@ -1664,7 +1749,7 @@ async def ws_session(websocket: WebSocket):
                         sender=sender,
                     )
                 except Exception as reconnect_exc:  # noqa: BLE001
-                    print(f"[ws_session] reconnect failed: {type(reconnect_exc).__name__}: {reconnect_exc}")
+                    log.warning(f"[ws_session] reconnect failed: {type(reconnect_exc).__name__}: {reconnect_exc}")
                     traceback.print_exc()
                     try:
                         await websocket.send_json(
@@ -1728,7 +1813,7 @@ async def ws_session(websocket: WebSocket):
         # the while loop, which always runs its body at least once before
         # any path that reaches this point.
         await flush_turn_buffer_to_memory(sender)
-        if profile.get("id"):
+        if profile.get("id") and conv_config.get("kind") != GAME_CONVERSATION_KIND:
             # Best-effort. Backed by memory.add_seconds_studied (memory.db's
             # profile_state table) - a single atomic SQL
             # UPDATE ... SET x = x + ? rather than a read-modify-write, so

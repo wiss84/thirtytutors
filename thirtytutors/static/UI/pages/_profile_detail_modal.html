@@ -3,24 +3,25 @@
     <h2 id="profileDetailName"></h2>
 
     <div class="sidebar-section">
-      <h3>Microphone</h3>
-      <p class="field-hint">Choose your microphone and stay silent, then click Calibrate mic.</p>
+      <h3>{{ t('mic.title') }}</h3>
+      <p class="field-hint">{{ t('profile_detail.mic_hint') }}</p>
       <div class="field-row">
-        <select id="micSelect"><option value="">Default microphone</option></select>
-        <button id="refreshMicsBtn" class="icon-btn" type="button" title="Refresh microphone list">&#8635;</button>
+        <select id="micSelect"><option value="">{{ t('mic.default') }}</option></select>
+        <button id="refreshMicsBtn" class="icon-btn" type="button" title="{{ t('mic.refresh') }}">&#8635;</button>
       </div>
-      <button id="calibrateMicBtn" class="pill-btn" type="button" style="width:100%; margin-top:8px;">Calibrate mic</button>
+      <button id="calibrateMicBtn" class="pill-btn" type="button" style="width:100%; margin-top:8px;">{{ t('mic.calibrate') }}</button>
       <p class="field-hint" id="calibrateMicStatus"></p>
     </div>
 
     <hr class="modal-divider" />
 
     <div class="sidebar-section">
-      <h3>Languages</h3>
+      <h3>{{ t('profile_detail.languages') }}</h3>
       <div id="profileDetailLanguages"></div>
-      <button id="learnNewLanguageBtn" class="pill-btn" type="button" style="width:100%; margin-top:10px;">+ Learn a new language</button>
+      <button id="learnNewLanguageBtn" class="pill-btn" type="button" style="width:100%; margin-top:10px;">{{ t('profile_detail.new_call') }}</button>
+      <button id="gameWorldBtn" class="pill-btn" type="button" style="width:100%; margin-top:10px;">{{ t('game_menu.title') }}</button>
     </div>
 
-    <button id="closeProfileDetailBtn" class="pill-btn" type="button" style="width:100%; margin-top:18px;">Close</button>
+    <button id="closeProfileDetailBtn" class="pill-btn" type="button" style="width:100%; margin-top:18px;">{{ t('common.close') }}</button>
   </div>
 </div>

@@ -16,6 +16,8 @@
 import { TalkingHead } from 'talkinghead';
 import { HeadAudio } from '/vendor/headaudio/modules/headaudio.mjs';
 
+const { t } = window;
+
 const cameraToggleBtn = document.getElementById('cameraToggleBtn');
 const bodyEl = document.getElementById('body');
 const avatarDrawer = document.getElementById('avatarDrawer');
@@ -148,7 +150,7 @@ function stubMissingBlendShapes() {
 
 async function ensureAvatarReady() {
   if (avatarReady) return;
-  avatarDrawerHint.textContent = 'Loading avatar...';
+  avatarDrawerHint.textContent = t('avatar.loading');
 
   head = new TalkingHead(avatarDrawerPreview, {
     cameraView: 'upper',
@@ -191,7 +193,7 @@ async function ensureAvatarReady() {
     installSafePoseLoop(); // showAvatar() ends by calling setMood() itself, which installs the mood's own (unsafe) pose loop - strip it immediately
     avatarDrawerHint.textContent = '';
   } catch (e) {
-    avatarDrawerHint.textContent = 'Avatar could not load.';
+    avatarDrawerHint.textContent = t('avatar.load_failed');
     console.error(e);
   }
 
@@ -236,7 +238,7 @@ cameraToggleBtn.addEventListener('click', async () => {
       await ensureAvatarReady();
       if (head.audioCtx.state === 'suspended') await head.audioCtx.resume();
     } catch (e) {
-      avatarDrawerHint.textContent = 'Avatar preview could not start.';
+      avatarDrawerHint.textContent = t('avatar.preview_failed');
       console.error(e);
     }
   } else {
@@ -251,7 +253,7 @@ function enterMaximize() {
   isMaximized = true;
   bodyEl.classList.add('avatar-fullscreen');
   avatarMaximizeBtn.textContent = '⤡';
-  avatarMaximizeBtn.title = 'Minimize avatar';
+  avatarMaximizeBtn.title = t('avatar.minimize');
   avatarViewSelect.style.display = 'inline-block';
   avatarViewSelect.value = 'upper';
   if (head) head.setView('upper');
@@ -261,7 +263,7 @@ function exitMaximize() {
   isMaximized = false;
   bodyEl.classList.remove('avatar-fullscreen');
   avatarMaximizeBtn.textContent = '⤢';
-  avatarMaximizeBtn.title = 'Maximize avatar';
+  avatarMaximizeBtn.title = t('avatar.maximize');
   avatarViewSelect.style.display = 'none';
   if (head) head.setView('upper');
 }

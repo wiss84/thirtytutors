@@ -1,0 +1,31 @@
+{% extends "index.html" %}
+
+{% block topbar_left_extra %}
+<span class="app-name-text">ThirtyTutors</span>
+{% endblock %}
+
+{% block title %}{{ t('game_saves.page_title') }}{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/UI/styles/game_menu.css?v=9" />
+{% endblock %}
+
+{% block content %}
+<div id="gameMenuWrap">
+  <div id="gameMenuScroll">
+    <div id="gameMenuCard">
+      <div id="gameSavesHeader">
+        <button id="gameSavesBackTopBtn" class="game-back-icon" type="button" title="{{ t('common.back') }}" aria-label="{{ t('common.back') }}"><svg class="mirror-rtl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+        <h1 id="gameMenuTitle">{{ t('game_saves.title') }}</h1>
+      </div>
+      <p id="gameMenuSubtitle">{{ t('game_saves.pick') }}</p>
+      <div id="gameSavesList"></div>
+      <button id="gameSavesBackBtn" class="game-menu-btn" type="button" style="width:100%;">{{ t('common.back') }}</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/UI/scripts/gameSaves.js?v=4"></script>
+{% endblock %}

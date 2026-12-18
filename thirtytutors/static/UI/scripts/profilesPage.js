@@ -1,7 +1,7 @@
 // ThirtyTutors - /profiles picker. Netflix-style tiles: click a profile to
-// open its detail modal (mic + languages, see profileDetail.js), add a
-// new one (hands off to /get-started), or import one from a backup zip
-// (see the Import profile section below).
+// make it the active profile and open its detail modal (mic + languages, see
+// profileDetail.js), add a new one (hands off to /get-started), or import one
+// from a backup zip (see the Import profile section below).
 
 const profileTiles = document.getElementById('profileTiles');
 const ACTIVE_PROFILE_KEY = 'tutorProfileId';
@@ -22,9 +22,21 @@ async function deleteProfileApi(id) {
   await fetch(`/api/profiles/${id}`, { method: 'DELETE' });
 }
 
+// Choosing a profile makes it the active one at once: the top bar, the landing page and the game world all
+// work with the active profile, so it must not wait until a session is started.
+function selectProfile(profile) {
+  localStorage.setItem(ACTIVE_PROFILE_KEY, profile.id);
+  currentProfile = profile;
+  refreshProfileMenuButton();
+  profileTiles.querySelectorAll('.profile-tile[data-profile-id]').forEach((tile) => {
+    tile.classList.toggle('active', tile.dataset.profileId === profile.id);
+  });
+}
+
 function buildProfileTile(profile, activeId) {
   const tile = document.createElement('div');
   tile.className = 'profile-tile' + (profile.id === activeId ? ' active' : '');
+  tile.dataset.profileId = profile.id;
 
   const selectBtn = document.createElement('button');
   selectBtn.type = 'button';
@@ -46,17 +58,18 @@ function buildProfileTile(profile, activeId) {
   // rather than passing the shallow list entry straight through.
   selectBtn.addEventListener('click', async () => {
     const fullProfile = await fetchFullProfile(profile.id);
+    selectProfile(fullProfile);
     openProfileDetail(fullProfile);
   });
 
   const delBtn = document.createElement('button');
   delBtn.type = 'button';
   delBtn.className = 'profile-tile-delete';
-  delBtn.title = 'Delete profile';
+  delBtn.title = t('profiles.delete');
   delBtn.textContent = '×';
   delBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
-    if (!confirm(`Delete profile "${profile.name}"? This cannot be undone.`)) return;
+    if (!confirm(t('profiles.confirm_delete', { name: profile.name }))) return;
     await deleteProfileApi(profile.id);
     if (localStorage.getItem(ACTIVE_PROFILE_KEY) === profile.id) {
       localStorage.removeItem(ACTIVE_PROFILE_KEY);
@@ -95,7 +108,7 @@ function buildAddTile() {
 
   const name = document.createElement('span');
   name.className = 'profile-tile-name';
-  name.textContent = 'Add profile';
+  name.textContent = t('profiles.add');
 
   addBtn.appendChild(avatar);
   addBtn.appendChild(name);
@@ -140,7 +153,7 @@ profileImportFileInput.addEventListener('change', async () => {
     // before this file existed.
     await render();
   } catch (e) {
-    alert("Could not import that file - make sure it's a ThirtyTutors backup zip.");
+    alert(t('profiles.import_failed'));
   }
 });
 
@@ -158,7 +171,7 @@ function buildImportTile() {
 
   const name = document.createElement('span');
   name.className = 'profile-tile-name';
-  name.textContent = 'Import profile';
+  name.textContent = t('profiles.import');
 
   importBtn.appendChild(avatar);
   importBtn.appendChild(name);
@@ -171,7 +184,7 @@ function buildImportTile() {
 function buildOrDivider() {
   const or = document.createElement('span');
   or.className = 'profile-tile-or';
-  or.textContent = 'or';
+  or.textContent = t('profiles.or');
   return or;
 }
 
@@ -190,16 +203,17 @@ async function render() {
   if (profiles.length === 0) {
     const hint = document.createElement('p');
     hint.id = 'profilesEmptyHint';
-    hint.textContent = "No profiles yet - add one, or import a backup, to get started.";
+    hint.textContent = t('profiles.empty_hint');
     profileTiles.after(hint);
   }
 
-  // Returning from avatar-select's Back button (via "+ Learn a new
-  // language" on a specific profile) should land back in that same
+  // Returning from avatar-select's Back button (via "+ New Voice / Video call"
+  // on a specific profile) should land back in that same
   // profile's detail modal, not just the bare tile grid.
   const openId = new URLSearchParams(window.location.search).get('open');
   if (openId && profiles.some((p) => p.id === openId)) {
     const fullProfile = await fetchFullProfile(openId);
+    selectProfile(fullProfile);
     openProfileDetail(fullProfile);
   }
 }

@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.templating import Jinja2Templates
 
-from . import updater
+from . import i18n, updater
 
 # Frontend is composed via Jinja2 from static/UI (index.html layout +
 # pages/ + styles/ + scripts/) instead of one flat index.html/app.js/
@@ -21,6 +21,8 @@ from . import updater
 # the process's current working directory, same reasoning as main.py's
 # STATIC_DIR - a pip-installed app can't assume it's run from a repo root.
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "static" / "UI"))
+# The translator and the interface language of this computer for every template (see i18n.py).
+i18n.install_jinja(templates)
 
 router = APIRouter()
 
@@ -45,6 +47,26 @@ async def serve_get_started_page(request: Request):
 @router.get("/avatar-select")
 async def serve_avatar_select_page(request: Request):
     return templates.TemplateResponse(request, "pages/avatar_select.html")
+
+
+@router.get("/game-world")
+async def serve_game_menu_page(request: Request):
+    return templates.TemplateResponse(request, "pages/game_menu.html")
+
+
+@router.get("/game-world/saves")
+async def serve_game_saves_page(request: Request):
+    return templates.TemplateResponse(request, "pages/game_saves.html")
+
+
+@router.get("/game-world/settings")
+async def serve_game_settings_page(request: Request):
+    return templates.TemplateResponse(request, "pages/game_settings.html")
+
+
+@router.get("/game-world/credits")
+async def serve_game_credits_page(request: Request):
+    return templates.TemplateResponse(request, "pages/game_credits.html")
 
 
 @router.get("/profiles")
@@ -82,19 +104,12 @@ async def serve_whats_new_page(request: Request, version: str | None = None):
     )
 
 
-# Dev-only sandbox pages for the 3D room/character controller work
-# under static/UI/game_test (see PROGRESS_AND_NEXT_STEPS.md there) -
-# deliberately separate paths from the /game_test StaticFiles mount
-# registered in main.py, rather than sub-paths of it, so an explicit
-# route here never has to rely on registration order against that mount
-# to be found. Templates referenced below are still resolved against
-# this module's existing `templates` root (static/UI), same as every
-# other route.
+# The 3D game's scene page (static/UI/game_test/scene.html). It has its own
+# route, separate from the /game_test StaticFiles mount registered in
+# main.py rather than a sub-path of it, so this route never has to rely on
+# registration order against that mount to be found. The template is
+# resolved against this module's existing `templates` root (static/UI),
+# same as every other route.
 @router.get("/game-test-scene")
 async def serve_game_test_scene_page(request: Request):
     return templates.TemplateResponse(request, "game_test/scene.html")
-
-
-@router.get("/game-test-room-inspect")
-async def serve_game_test_room_inspect_page(request: Request):
-    return templates.TemplateResponse(request, "game_test/room_inspect.html")

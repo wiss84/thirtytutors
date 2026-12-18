@@ -26,6 +26,8 @@ from .constants import (
     ASSETS_RELEASE_TAG,
     ASSETS_VERSION,
     DATA_DIR,
+    GAME_ASSETS_RELEASE_TAG,
+    GAME_ASSETS_VERSION,
     MARKETING_ASSETS_RELEASE_TAG,
     MARKETING_ASSETS_VERSION,
     RELEASES_DIR,
@@ -49,6 +51,19 @@ ASSET_FILES = {
 MARKETING_ASSET_FILES = {
     "marketing": "marketing.zip",
 }
+
+# The game world's house and animation clips. A key is the folder under ASSETS_DIR that its zip is extracted
+# into (flat, like the groups above), so the clips end up in ASSETS_DIR/game/animations/.
+GAME_ASSET_FILES = {
+    "game": "house_assets.zip",
+    "game/animations": "animations.zip",
+}
+
+# Seconds a connection may stay silent before a download gives up, so an unreachable network ends in an error
+# message instead of an endless wait.
+DOWNLOAD_TIMEOUT_SECONDS = 30
+
+CONNECTION_ERROR_MESSAGE = "Could not download the files. Check your internet connection and try again."
 
 
 # ---------------------------------------------------------------------------
@@ -342,6 +357,10 @@ def _marketing_assets_marker_path() -> Path:
     return ASSETS_DIR / "marketing" / ".marketing_assets_version"
 
 
+def _game_assets_marker_path() -> Path:
+    return ASSETS_DIR / "game" / ".game_assets_version"
+
+
 def get_local_assets_version() -> str | None:
     marker = _assets_marker_path()
     if not marker.is_file():
@@ -370,6 +389,23 @@ def check_assets_update() -> dict:
         "current": current,
         "latest": ASSETS_VERSION,
         "update_available": current != ASSETS_VERSION,
+    }
+
+
+def get_local_game_assets_version() -> str | None:
+    marker = _game_assets_marker_path()
+    if not marker.is_file():
+        return None
+    return marker.read_text(encoding="utf-8").strip()
+
+
+def check_game_assets_update() -> dict:
+    """Same idea as check_assets_update(), independent marker/version - see GAME_ASSETS_VERSION in constants.py."""
+    current = get_local_game_assets_version()
+    return {
+        "current": current,
+        "latest": GAME_ASSETS_VERSION,
+        "update_available": current != GAME_ASSETS_VERSION,
     }
 
 
@@ -417,6 +453,20 @@ def _clear_download_progress() -> None:
 
 
 def _download_with_progress(url: str, dest: Path, release_tag: str, console=None) -> None:
+    """Downloads url into dest. Every failure ends as a RuntimeError with a message the person can act on (a
+    missing release, a refused request, or no connection), so callers only ever have to catch RuntimeError.
+    """
+    try:
+        _download_with_progress_raw(url, dest, release_tag, console)
+    except RuntimeError:
+        raise
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Could not download {dest.name} (HTTP {e.code}) from:\n  {url}") from e
+    except (urllib.error.URLError, OSError) as e:
+        raise RuntimeError(CONNECTION_ERROR_MESSAGE) from e
+
+
+def _download_with_progress_raw(url: str, dest: Path, release_tag: str, console=None) -> None:
     req = urllib.request.Request(url, headers={"User-Agent": "thirtytutors-setup"})
     try:
         from rich.progress import (
@@ -427,7 +477,7 @@ def _download_with_progress(url: str, dest: Path, release_tag: str, console=None
             TransferSpeedColumn,
         )
 
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=DOWNLOAD_TIMEOUT_SECONDS) as resp:
             total = int(resp.headers.get("Content-Length", 0)) or None
             _reset_download_progress(dest.name, total)
             with Progress(
@@ -458,7 +508,7 @@ def _download_with_progress(url: str, dest: Path, release_tag: str, console=None
     except ImportError:
         if console:
             console.print(f"Downloading {dest.name} (no progress bar available)...")
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=DOWNLOAD_TIMEOUT_SECONDS) as resp:
             total = int(resp.headers.get("Content-Length", 0)) or None
             _reset_download_progress(dest.name, total)
             with open(dest, "wb") as f:
@@ -490,19 +540,27 @@ def _download_and_extract_assets(
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="thirtytutors-assets-") as tmp:
         tmp_path = Path(tmp)
+        # Every zip is downloaded before any is extracted, so a failed download leaves the files already on disk
+        # (an earlier version of the assets that still works) untouched.
+        downloaded = []
         for kind, filename in asset_files.items():
             url = f"https://github.com/{GITHUB_REPO}/releases/download/{release_tag}/{filename}"
             zip_path = tmp_path / filename
             if console:
                 console.print(f"Downloading {filename} from {url} ...")
             _download_with_progress(url, zip_path, release_tag, console)
+            downloaded.append((kind, filename, zip_path))
 
+        for kind, filename, zip_path in downloaded:
             dest_dir = ASSETS_DIR / kind
             dest_dir.mkdir(parents=True, exist_ok=True)
             if console:
                 console.print(f"Extracting {filename} ...")
-            with zipfile.ZipFile(zip_path) as zf:
-                zf.extractall(dest_dir)
+            try:
+                with zipfile.ZipFile(zip_path) as zf:
+                    zf.extractall(dest_dir)
+            except (zipfile.BadZipFile, OSError) as e:
+                raise RuntimeError(f"Could not unpack {filename}: {e}") from e
 
     marker_path.parent.mkdir(parents=True, exist_ok=True)
     marker_path.write_text(version, encoding="utf-8")
@@ -543,6 +601,23 @@ def download_and_extract_marketing_assets(force: bool = False, console=None) -> 
         check_marketing_assets_update(),
         _marketing_assets_marker_path(),
         "Marketing (landing-page) assets",
+        force,
+        console,
+    )
+
+
+def download_and_extract_game_assets(force: bool = False, console=None) -> None:
+    """The game world's house and animation clips - same shape as download_and_extract_assets above, raises
+    RuntimeError on failure. The caller decides whether a failure blocks anything: the game is optional, so a
+    launch must never be stopped by it.
+    """
+    _download_and_extract_assets(
+        GAME_ASSET_FILES,
+        GAME_ASSETS_RELEASE_TAG,
+        GAME_ASSETS_VERSION,
+        check_game_assets_update(),
+        _game_assets_marker_path(),
+        "Game assets",
         force,
         console,
     )

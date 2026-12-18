@@ -30,6 +30,7 @@ const emptyState = document.getElementById('emptyState');
 const waveformCanvas = document.getElementById('waveform');
 const waveformCtx = waveformCanvas.getContext('2d');
 const sessionStatusText = document.getElementById('sessionStatusText');
+const aiNotice = document.getElementById('aiNotice');
 
 // --- Shared mutable state ---
 // (profile/conversation identity and the live socket - referenced across

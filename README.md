@@ -25,6 +25,7 @@ You hold to talk → speak → Gemini Live API (audio in, audio out) → avatar 
 
 ## Demo Videos
 
+- **1.3.0 Release** — Watch the full [ThirtyTutors Game World](https://youtu.be/C4wGzIwZJ6o)
 - **0.3.0 Release** — Watch the full [ThirtyTutors UI-UX](https://youtu.be/o4WNlLXm4qo)
 - **0.2.0 Release** — Watch the full [ThirtyTutors Quiz System](https://youtu.be/9d4UrbZbwfU)
 - **0.1.0  Initial Release** — Watch the full [ThirtyTutors Tutorial](https://youtu.be/0YEskMeH4Gk)
@@ -63,10 +64,37 @@ ThirtyTutors is built around the Gemini **Live API** specifically because it's f
 
 ---
 
+## Game World
+
+*Don't just study a language. Walk around inside it.*
+
+Step into a 3D home with your tutor as your character, explore it freely, and learn the words of everything around you - doors, drawers, a fridge, a car - by asking, not by memorizing a list.
+
+![Game World menu](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/Game_menu.webp)
+
+![Game World loading screen](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/Game_loading.webp)
+
+![Walking through the house in the Game World](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/Game_play1.webp)
+
+![Exploring the Game World](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/Game_play2.webp)
+
+- **Move around freely** — walk, run, jump, swim, climb ladders, sit and lie down, ride a bike or drive a car around a 3D house and its neighborhood
+- **Ask about anything** — pick a door, a seat, a car or any item with the middle mouse button, press Q to ask your tutor about it, and hold T to talk and ask whatever you want; the tutor answers out loud in the language you're learning (every key can be changed in the game's settings)
+- **Open and explore** — doors, garage doors and appliances open and close, and the house is full of everyday objects to learn the words for
+- **Saved games** — every game is saved, so you can continue whenever you like
+- **Your own controls and graphics** — change the keys and mouse buttons of every action, and the game picks a graphics quality (low, medium or high) that suits your computer
+- **Credits** — every 3D model and animation in the game is credited on the Game World's credits page
+
+The Game World files (the 3D house and the animations, about 188MB) are downloaded on first run, like the avatars.
+
+---
+
 ## Key Features
 
 - **Real-time spoken conversation** — full-duplex audio via the Gemini Live API, not turn-based text
 - **3D talking avatar** — lip-synced, ARKit-blendshape facial animation, pick from 30 distinct voices/personas
+- **Game World** — a 3D home to explore with your tutor as your character: walk, run, swim, drive, pick any object and ask your tutor about it, with saved games to continue later
+- **Interface in 66 languages** — the app's interface is translated into 66 languages
 - **Mood-reactive expressions** — the avatar's face changes based on how the conversation is going, driven silently by the model
 - **Hands-free mode** — enroll your voice once and the tutor listens continuously, filtering out background noise and other speakers via on-device speaker verification (nothing about your voiceprint ever leaves your machine)
 - **Persistent memory** — every conversation gets a rolling summary, tracked vocabulary, and a recurring-mistakes log, so a reconnect (or a restart) doesn't mean starting from zero
@@ -80,8 +108,16 @@ ThirtyTutors is built around the Gemini **Live API** specifically because it's f
 - **Three difficulty levels** — beginner, intermediate, advanced, adjustable per conversation
 - **Automatic model fallback** — if one Gemini model is unavailable, ThirtyTutors transparently retries on a second one
 - **Export your notes** — print or export a conversation's vocabulary/mistake log to Word
-- **Built-in update notifications** — a bell in the top bar lets you know when a new app version or a refreshed avatar/voice library is available, with a one-click update-and-relaunch
+- **Built-in update notifications** — a bell in the top bar lets you know when a new app version, a refreshed avatar/voice library or updated Game World files are available, with a one-click update-and-relaunch
 - **100% self-hosted** — your own API key, your data stays on your machine, no cloud service in between (Except for Google, but you can opt-out via Account's Gemini Apps Activity page).
+
+---
+
+## Microsoft Store (Windows)
+
+On Windows you can also install ThirtyTutors from the Microsoft Store, with no Python and no terminal: search for **ThirtyTutors** in the Microsoft Store app, or open the [ThirtyTutors page](https://apps.microsoft.com/detail/9NQ1L54QP6PT) in your browser, click **View in Store** and install it from there. The first launch downloads the avatar, voice, photo and Game World files (about 535MB in total) and then opens the app, and the Store keeps the app up to date for you.
+
+The rest of this README is about installing with pip, which also works on macOS.
 
 ---
 
@@ -104,7 +140,7 @@ pip install thirtytutors
 thirtytutors setup          # install extras + download assets + create shortcut, without launching
 ```
 
-That's it. The first run does a one-time setup automatically: installs the two extra packages hands-free mode needs, downloads the avatar/voice/photo assets (~372MB) and the landing page's video/gif assets (~84MB) — 455MB total, so this part takes a couple of minutes — and creates a desktop shortcut for you — then opens the app. Every run after that just opens the app straight away, no repeated setup, whether you launch it via `thirtytutors` again or the new desktop shortcut.
+That's it. The first run does a one-time setup automatically: installs the two extra packages hands-free mode needs, downloads the avatar/voice/photo assets (~263MB), the Game World files (~188MB) and the landing page's video/gif assets (~84MB) — about 535MB total, so this part takes a few minutes — and creates a desktop shortcut for you — then opens the app. Every run after that just opens the app straight away, no repeated setup, whether you launch it via `thirtytutors` again or the new desktop shortcut.
 
 No `.env` file or API key setup needed - you'll paste your own free Gemini API key directly into the app the first time you create a profile.
 
@@ -142,14 +178,14 @@ Prefer a browser tab over the desktop window? `thirtytutors` always opens as a n
 
 ## Staying up to date
 
-ThirtyTutors checks for updates automatically when it opens, and periodically while it's running - both a new app version and a refreshed avatar/voice/photo library. When one's available, a bell icon in the top bar shows it; click it, then the notification, for details and a one-click **Update & Relaunch**. You can also check manually any time from the profile menu, or from Settings → Updates.
+ThirtyTutors checks for updates automatically when it opens, and periodically while it's running - a new app version, a refreshed avatar/voice/photo library, and updated Game World files. When one's available, a bell icon in the top bar shows it; click it, then the notification, for details and a one-click **Update & Relaunch**. You can also check manually any time from the profile menu, or from Settings → Updates.
 
 ---
 
 ## Profile & Data
 
 
-Avatar `.glb` models, voice `.wav` samples, and tile `.webp` photos are downloaded separately on first run (see Setup above) rather than bundled in the package - they're too large (~450MB) to ship in a normal pip install. Your profiles, conversations, voice enrollment data, and those downloaded assets all live in an OS-managed per-user data directory, not inside a repo checkout.
+Avatar `.glb` models, voice `.wav` samples, tile `.webp` photos, and the Game World's 3D house and animations are downloaded separately on first run (see Setup above) rather than bundled in the package - they're too large (~535MB) to ship in a normal pip install. Your profiles, conversations, voice enrollment data, and those downloaded assets all live in an OS-managed per-user data directory, not inside a repo checkout.
 
 ---
 

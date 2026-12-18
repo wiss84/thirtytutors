@@ -42,8 +42,8 @@ function refreshProfileMenuButton() {
     profileMenuBtn.title = currentProfile.name;
     profileMenuBtn.classList.remove('profile-menu-btn-login');
   } else {
-    profileMenuBtn.textContent = 'Login';
-    profileMenuBtn.title = 'Log in';
+    profileMenuBtn.textContent = t('topbar.login');
+    profileMenuBtn.title = t('topbar.login_tooltip');
     profileMenuBtn.classList.add('profile-menu-btn-login');
   }
 }

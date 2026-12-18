@@ -50,6 +50,13 @@ const DEFAULT_MIC_CALIBRATION_KEY = '__default__';
 let speechModelStatus = 'checking'; // 'checking' | 'loading' | 'ready' | 'failed'
 let enrollmentSaved = false; // for the CURRENT mic - re-checked on every mic switch
 
+// A score or a threshold with a fixed number of decimals, written for the language ('' when there is no number).
+function formatThreshold(value, digits) {
+  return typeof value === 'number'
+    ? i18n.formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    : '';
+}
+
 function currentMicName() {
   if (!micSelect.value) return null;
   return micSelect.options[micSelect.selectedIndex].textContent;
@@ -186,8 +193,8 @@ async function refreshMicDependentUI() {
   const tested = isCurrentMicTested();
 
   calibrateMicStatus.textContent = calibrated
-    ? `Calibrated for this mic (threshold ${currentMicCalibration().silence_rms_threshold?.toFixed(4)}).`
-    : 'Not calibrated for this mic yet.';
+    ? t('handsfree.calibrated_for_mic', { threshold: formatThreshold(currentMicCalibration().silence_rms_threshold, 4) })
+    : t('handsfree.not_calibrated');
 
   // Re-check enrollment for whichever mic is now selected - a mic switch
   // doesn't carry over a different mic's enrollment.
@@ -202,7 +209,7 @@ async function refreshMicDependentUI() {
   }
   voiceEnrollmentBanner.style.display = enrollmentSaved ? '' : 'none';
   if (enrollmentSaved) {
-    voiceEnrollmentBanner.textContent = 'Already enrolled for this mic - re-record any sentence below to replace it.';
+    voiceEnrollmentBanner.textContent = t('handsfree.already_enrolled');
   }
   saveEnrollmentBtn.disabled = true;
 
@@ -211,13 +218,13 @@ async function refreshMicDependentUI() {
   // this mic's noise floor first. Enrollment is mandatory too, since the
   // test scores audio against the enrolled reference.
   startTestsBtn.disabled = !(speechModelStatus === 'ready' && enrollmentSaved && calibrated);
-  startTestsBtn.textContent = tested ? 'Retake tests' : 'Start tests';
+  startTestsBtn.textContent = tested ? t('handsfree.retake_tests') : t('handsfree.start_tests');
 
   thresholdTestLog.innerHTML = '';
   if (tested) {
     const line = document.createElement('div');
     line.className = 'hf-test-line';
-    line.textContent = `Already tested for this mic - threshold ${currentMicCalibration().speaker_threshold?.toFixed(3)}.`;
+    line.textContent = t('handsfree.already_tested', { threshold: formatThreshold(currentMicCalibration().speaker_threshold, 3) });
     thresholdTestLog.appendChild(line);
   }
 
@@ -247,11 +254,11 @@ async function loadMics() {
 
   const devices = await navigator.mediaDevices.enumerateDevices();
   const mics = dedupeMicsByGroup(devices.filter((d) => d.kind === 'audioinput'));
-  micSelect.innerHTML = '<option value="">Default microphone</option>';
+  micSelect.replaceChildren(new Option(t('mic.default'), ''));
   mics.forEach((d, i) => {
     const opt = document.createElement('option');
     opt.value = d.deviceId;
-    opt.textContent = d.label || `Microphone ${i + 1}`;
+    opt.textContent = d.label || t('mic.numbered', { number: i + 1 });
     micSelect.appendChild(opt);
   });
   if (currentProfile.mic_device_id && mics.some((d) => d.deviceId === currentProfile.mic_device_id)) {
@@ -348,26 +355,24 @@ const CALIBRATION_MARGIN = 3;
 
 async function calibrateMic() {
   calibrateMicBtn.disabled = true;
-  calibrateMicStatus.textContent = 'Getting the mic ready...';
+  calibrateMicStatus.textContent = t('mic.getting_ready');
 
   try {
     await ensureMicReady();
   } catch (e) {
     console.error(e);
-    calibrateMicStatus.textContent = e && e.message === 'mic-permission-timeout'
-      ? "Microphone access didn't respond - check your OS's microphone privacy settings for this app."
-      : 'Calibration failed - check microphone access and try again.';
+    calibrateMicStatus.textContent = e && e.message === 'mic-permission-timeout' ? t('mic.permission_timeout') : t('mic.calibration_failed');
     calibrateMicBtn.disabled = false;
     return;
   }
 
-  calibrateMicStatus.textContent = 'Stay quiet for a couple seconds...';
+  calibrateMicStatus.textContent = t('mic.stay_quiet');
   startCollectingMic();
   await new Promise((r) => setTimeout(r, CALIBRATION_SECONDS * 1000));
   const combined = stopCollectingMic();
 
   if (combined.length === 0) {
-    calibrateMicStatus.textContent = "This mic isn't delivering audio - check it's not muted/disabled, then try again.";
+    calibrateMicStatus.textContent = t('mic.no_audio');
     calibrateMicBtn.disabled = false;
     return;
   }
@@ -381,7 +386,7 @@ async function calibrateMic() {
   // for this mic - the test's silence handling and scores were measured
   // against the OLD noise floor.
   await saveMicCalibration({ silence_rms_threshold: threshold, calibrated: true, tested: false, speaker_threshold: null });
-  calibrateMicStatus.textContent = `Calibrated (threshold ${threshold.toFixed(4)}).`;
+  calibrateMicStatus.textContent = t('handsfree.calibrated', { threshold: formatThreshold(threshold, 4) });
   calibrateMicBtn.disabled = false;
   await refreshMicDependentUI();
 }
@@ -430,7 +435,7 @@ function renderEnrollmentRows(sentences) {
     btn.type = 'button';
     btn.className = 'icon-btn enrollment-record-btn';
     btn.textContent = '\ud83c\udf99\ufe0f';
-    btn.title = 'Click to record, click again to stop';
+    btn.title = t('handsfree.record_tooltip');
     btn.disabled = speechModelStatus !== 'ready';
     btn.addEventListener('click', () => toggleRowRecording(i));
 
@@ -454,15 +459,15 @@ async function toggleRowRecording(index) {
   const els = rowEls(voiceEnrollmentRows, index);
   setRowError(index, null);
   els.btn.disabled = true;
-  els.btn.title = 'Getting the mic ready...';
+  els.btn.title = t('mic.getting_ready');
 
   try {
     await ensureMicReady();
   } catch (e) {
     console.error(e);
-    setRowError(index, e && e.message === 'mic-permission-timeout' ? "Mic didn't respond - check OS privacy settings." : 'Could not access the microphone.');
+    setRowError(index, e && e.message === 'mic-permission-timeout' ? t('handsfree.mic_timeout_short') : t('mic.access_failed'));
     els.btn.disabled = false;
-    els.btn.title = 'Click to record, click again to stop';
+    els.btn.title = t('handsfree.record_tooltip');
     return;
   }
 
@@ -470,7 +475,7 @@ async function toggleRowRecording(index) {
   startCollectingMic();
   els.btn.classList.add('recording');
   els.btn.textContent = '\u23f9\ufe0f';
-  els.btn.title = 'Click to stop recording';
+  els.btn.title = t('handsfree.stop_tooltip');
   setAllRecordButtonsDisabled(true);
   els.btn.disabled = false;
 }
@@ -494,11 +499,11 @@ function stopRowRecording(index) {
   const els = rowEls(voiceEnrollmentRows, index);
   els.btn.classList.remove('recording');
   els.btn.textContent = '\ud83c\udf99\ufe0f';
-  els.btn.title = 'Click to record, click again to stop';
+  els.btn.title = t('handsfree.record_tooltip');
   setAllRecordButtonsDisabled(speechModelStatus !== 'ready');
 
   if (combined.length < 8000) {
-    setRowError(index, 'Too short - click Record and try again.');
+    setRowError(index, t('handsfree.too_short'));
     return;
   }
 
@@ -510,7 +515,7 @@ function stopRowRecording(index) {
 saveEnrollmentBtn.addEventListener('click', async () => {
   saveEnrollmentBtn.disabled = true;
   voiceEnrollmentBanner.style.display = '';
-  voiceEnrollmentBanner.textContent = 'Saving...';
+  voiceEnrollmentBanner.textContent = t('handsfree.saving');
   try {
     const res = await fetch(`/api/profiles/${currentProfile.id}/voice-enrollment`, {
       method: 'POST',
@@ -518,7 +523,7 @@ saveEnrollmentBtn.addEventListener('click', async () => {
       body: JSON.stringify({ samples: recordedVoiceSamples, mic_key: micCalibrationKey() }),
     });
     if (!res.ok) throw new Error('Enrollment request failed');
-    voiceEnrollmentBanner.textContent = 'Voice enrolled for this mic - saved.';
+    voiceEnrollmentBanner.textContent = t('handsfree.enrolled_saved');
     enrollmentSaved = true;
     // A fresh enrollment invalidates any threshold test already recorded
     // for this mic - those scores were measured against the OLD reference.
@@ -528,7 +533,7 @@ saveEnrollmentBtn.addEventListener('click', async () => {
     await refreshMicDependentUI();
   } catch (e) {
     console.error(e);
-    voiceEnrollmentBanner.textContent = 'Saving failed - check your connection and try again.';
+    voiceEnrollmentBanner.textContent = t('handsfree.save_failed');
     saveEnrollmentBtn.disabled = false;
   }
 });
@@ -549,12 +554,12 @@ async function pollSpeechModelStatus() {
     await refreshMicDependentUI();
   } else if (speechModelStatus === 'failed') {
     voiceEnrollmentBanner.style.display = '';
-    voiceEnrollmentBanner.textContent = "Voice recognition couldn't load - try restarting the app.";
+    voiceEnrollmentBanner.textContent = t('handsfree.model_failed');
     setAllRecordButtonsDisabled(true);
     startTestsBtn.disabled = true;
   } else {
     voiceEnrollmentBanner.style.display = '';
-    voiceEnrollmentBanner.textContent = 'Voice recognition model is downloading (first run only) - this will be available in a moment...';
+    voiceEnrollmentBanner.textContent = t('handsfree.model_downloading');
     setAllRecordButtonsDisabled(true);
     startTestsBtn.disabled = true;
     setTimeout(pollSpeechModelStatus, 2000);
@@ -603,7 +608,7 @@ function runTestStep(promptText) {
     btn.type = 'button';
     btn.className = 'icon-btn enrollment-record-btn';
     btn.textContent = '\ud83c\udf99\ufe0f';
-    btn.title = 'Click to record, click again to stop';
+    btn.title = t('handsfree.record_tooltip');
     line.appendChild(document.createTextNode(' '));
     line.appendChild(btn);
 
@@ -612,14 +617,14 @@ function runTestStep(promptText) {
     btn.addEventListener('click', async () => {
       if (!recording) {
         btn.disabled = true;
-        btn.title = 'Getting the mic ready...';
+        btn.title = t('mic.getting_ready');
         try {
           await ensureMicReady();
         } catch (e) {
           console.error(e);
           line.textContent = e && e.message === 'mic-permission-timeout'
-            ? `${promptText} - mic didn't respond, check OS privacy settings`
-            : `${promptText} - could not access the microphone`;
+            ? t('handsfree.step_mic_timeout', { prompt: promptText })
+            : t('handsfree.step_mic_failed', { prompt: promptText });
           btn.remove();
           resolve(null);
           return;
@@ -629,7 +634,7 @@ function runTestStep(promptText) {
         btn.disabled = false;
         btn.classList.add('recording');
         btn.textContent = '\u23f9\ufe0f';
-        btn.title = 'Click to stop recording';
+        btn.title = t('handsfree.stop_tooltip');
         return;
       }
 
@@ -638,19 +643,19 @@ function runTestStep(promptText) {
       line.classList.remove('hf-test-active');
 
       if (combined.length < 8000) {
-        line.textContent = `${promptText} - too short (click Start tests to restart)`;
+        line.textContent = t('handsfree.step_too_short', { prompt: promptText });
         resolve(null);
         return;
       }
 
-      line.textContent = `${promptText} - scoring...`;
+      line.textContent = t('handsfree.step_scoring', { prompt: promptText });
       try {
         const s = await scoreTestClip(floatToBase64Pcm16(combined));
-        line.textContent = `${promptText} - score ${s.toFixed(3)}`;
+        line.textContent = t('handsfree.step_score', { prompt: promptText, score: formatThreshold(s, 3) });
         resolve(s);
       } catch (e) {
         console.error(e);
-        line.textContent = `${promptText} - couldn't score this one`;
+        line.textContent = t('handsfree.step_score_failed', { prompt: promptText });
         resolve(null);
       }
     });
@@ -670,7 +675,7 @@ async function scoreTestClip(clip) {
 
 async function runThresholdTests() {
   if (!isCurrentMicCalibrated()) {
-    calibrateMicStatus.textContent = 'Calibrate this mic first.';
+    calibrateMicStatus.textContent = t('handsfree.calibrate_first');
     return;
   }
 
@@ -682,16 +687,16 @@ async function runThresholdTests() {
     // area just sits empty for however long the request takes (a real gap
     // on this route's first hit), which reads as "nothing happened" rather
     // than "loading".
-    addTestLogLine('Loading test sentences...', false);
+    addTestLogLine(t('handsfree.loading_sentences'), false);
     try {
       const res = await fetch('/api/threshold-test-sentences');
       if (!res.ok) throw new Error(`status ${res.status}`);
       const data = await res.json();
       thresholdTestSentences = data.sentences || [];
-      thresholdTestNoisePrompt = data.noise_prompt || 'Stay quiet, or make some noise without speaking.';
+      thresholdTestNoisePrompt = t('handsfree.noise_prompt');
     } catch (e) {
       console.error(e);
-      addTestLogLine('Could not load the test sentences - check your connection and click Start tests again.', false);
+      addTestLogLine(t('handsfree.sentences_failed'), false);
       startTestsBtn.disabled = false;
       return;
     }
@@ -700,12 +705,12 @@ async function runThresholdTests() {
   }
 
   for (const sentence of thresholdTestSentences) {
-    const s = await runTestStep(`Say: "${sentence}"`);
+    const s = await runTestStep(t('handsfree.say_prompt', { sentence }));
     if (s !== null) collectedScores.push(s);
   }
 
   if (collectedScores.length === 0) {
-    addTestLogLine('No usable scores collected - try Start tests again.', false);
+    addTestLogLine(t('handsfree.no_scores'), false);
     startTestsBtn.disabled = false;
     return;
   }
@@ -720,7 +725,9 @@ async function runThresholdTests() {
     // Clean separation: place the cutoff at the actual midpoint between
     // the weakest genuine reading and the measured noise.
     threshold = (speechFloor + noiseScore) / 2;
-    addTestLogLine(`Done - threshold set to ${threshold.toFixed(3)} (midpoint between speech floor ${speechFloor.toFixed(3)} and noise ${noiseScore.toFixed(3)}).`, false);
+    addTestLogLine(t('handsfree.done_separated', {
+      threshold: formatThreshold(threshold, 3), floor: formatThreshold(speechFloor, 3), noise: formatThreshold(noiseScore, 3),
+    }), false);
   } else {
     // Poor separation on this mic/room (noise scored as high as or higher
     // than genuine speech) - fall back to a statistics-based estimate and
@@ -729,7 +736,10 @@ async function runThresholdTests() {
     const variance = collectedScores.reduce((a, b) => a + (b - mean) ** 2, 0) / collectedScores.length;
     threshold = Math.max(mean - Math.sqrt(variance), speechFloor - 0.05);
     addTestLogLine(
-      `Warning: this mic/room didn't separate speech from noise well (noise scored ${noiseScore !== null ? noiseScore.toFixed(3) : 'N/A'}, close to or above your speech scores). Set threshold to ${threshold.toFixed(3)} as a fallback - consider a quieter room or a closer mic.`,
+      t('handsfree.done_warning', {
+        noise: noiseScore !== null ? formatThreshold(noiseScore, 3) : t('handsfree.not_available'),
+        threshold: formatThreshold(threshold, 3),
+      }),
       false
     );
   }

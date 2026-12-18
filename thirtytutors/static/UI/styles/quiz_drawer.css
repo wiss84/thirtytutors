@@ -13,17 +13,20 @@
 #quizDrawer {
   position: fixed;
   top: 56px;
-  left: 0;
+  inset-inline-start: 0;
   bottom: 0;
   width: 0;
   overflow: hidden;
   z-index: 55;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   background: var(--panel);
   box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
   transition: width 0.25s ease;
+}
+[dir="rtl"] #quizDrawer {
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.25);
 }
 #quizDrawer.open {
   width: 420px;
@@ -40,11 +43,11 @@
    the quiz drawer simply covering part of the avatar view, matching how
    the avatar drawer itself already overlaps the transcript caption. */
 #body.quiz-drawer-open:not(.avatar-fullscreen) #main {
-  margin-left: 420px;
-  transition: margin-left 0.25s ease;
+  margin-inline-start: 420px;
+  transition: margin-inline-start 0.25s ease;
 }
 #body.quiz-drawer-open.quiz-drawer-wide:not(.avatar-fullscreen) #main {
-  margin-left: 480px;
+  margin-inline-start: 480px;
 }
 
 /* --- Header: progress + (resumed quizzes only) skip --- */
@@ -144,7 +147,7 @@
   gap: 8px;
 }
 .quiz-choice {
-  text-align: left;
+  text-align: start;
   background: var(--panel-raised);
   border: 1px solid var(--border);
   border-radius: 14px;

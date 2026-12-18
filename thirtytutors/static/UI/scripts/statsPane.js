@@ -14,8 +14,10 @@ const statsLanguageList = document.getElementById('statsLanguageList');
 
 function formatStudyHours(totalSeconds) {
   const hours = totalSeconds / 3600;
-  if (hours < 0.05) return '0';
-  return hours < 10 ? hours.toFixed(1) : String(Math.round(hours));
+  if (hours < 0.05) return i18n.formatNumber(0);
+  return hours < 10
+    ? i18n.formatNumber(hours, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : i18n.formatNumber(Math.round(hours));
 }
 
 // A single labeled horizontal progress bar - shared shape for both the
@@ -52,14 +54,14 @@ function buildLanguageCard(bucket) {
   title.textContent = bucket.target_language;
   const meta = document.createElement('span');
   meta.className = 'stats-language-meta';
-  meta.textContent = `${bucket.user_turns} exchanges`;
+  meta.textContent = tn('stats.exchanges', bucket.user_turns);
   header.appendChild(title);
   header.appendChild(meta);
   card.appendChild(header);
 
   card.appendChild(
     buildStatBar(
-      `${bucket.vocab_mastered} words mastered (next milestone at ${bucket.vocab_next_tier})`,
+      tn('stats.words_mastered', bucket.vocab_mastered, { next: i18n.formatNumber(bucket.vocab_next_tier) }),
       bucket.vocab_mastered / bucket.vocab_next_tier
     )
   );
@@ -67,14 +69,14 @@ function buildLanguageCard(bucket) {
   if (bucket.quiz_sessions_completed > 0) {
     card.appendChild(
       buildStatBar(
-        `${bucket.quiz_accuracy_pct}% quiz accuracy (${bucket.quiz_sessions_completed} quiz${bucket.quiz_sessions_completed === 1 ? '' : 'zes'})`,
+        tn('stats.quiz_accuracy', bucket.quiz_sessions_completed, { percent: i18n.formatNumber(bucket.quiz_accuracy_pct) }),
         bucket.quiz_accuracy_pct / 100
       )
     );
   } else {
     const noQuiz = document.createElement('p');
     noQuiz.className = 'field-hint';
-    noQuiz.textContent = 'No quizzes completed yet.';
+    noQuiz.textContent = t('stats.no_quizzes');
     card.appendChild(noQuiz);
   }
 
@@ -83,13 +85,13 @@ function buildLanguageCard(bucket) {
   if (bucket.perfect_quizzes > 0) {
     const badge = document.createElement('span');
     badge.className = 'stats-badge';
-    badge.textContent = `\ud83c\udfc6 ${bucket.perfect_quizzes} perfect quiz${bucket.perfect_quizzes === 1 ? '' : 'zes'}`;
+    badge.textContent = `\ud83c\udfc6 ${tn('stats.perfect_quizzes', bucket.perfect_quizzes)}`;
     badges.appendChild(badge);
   }
   if (bucket.review_sessions_completed > 0) {
     const badge = document.createElement('span');
     badge.className = 'stats-badge';
-    badge.textContent = `\ud83e\udde9 ${bucket.review_sessions_completed} Test Yourself round${bucket.review_sessions_completed === 1 ? '' : 's'}`;
+    badge.textContent = `\ud83e\udde9 ${tn('stats.review_rounds', bucket.review_sessions_completed)}`;
     badges.appendChild(badge);
   }
   if (badges.children.length) card.appendChild(badges);
@@ -98,14 +100,13 @@ function buildLanguageCard(bucket) {
 }
 
 function renderStatsPane(data) {
-  statsStreakValue.textContent = String(data.current_streak || 0);
+  statsStreakValue.textContent = i18n.formatNumber(data.current_streak || 0);
   statsHoursValue.textContent = formatStudyHours(data.total_seconds_studied || 0);
-  statsLanguagesValue.textContent = String(data.languages_practiced || 0);
+  statsLanguagesValue.textContent = i18n.formatNumber(data.languages_practiced || 0);
 
   if (data.review_candidates_total > 0) {
     statsReviewReminder.hidden = false;
-    statsReviewReminder.textContent =
-      `${data.review_candidates_total} word${data.review_candidates_total === 1 ? '' : 's'} ready for review - the tutor will work them back in, or try Test Yourself on that language's conversation.`;
+    statsReviewReminder.textContent = tn('stats.review_ready', data.review_candidates_total);
   } else {
     statsReviewReminder.hidden = true;
   }
@@ -114,22 +115,30 @@ function renderStatsPane(data) {
   if (!data.languages || data.languages.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'field-hint';
-    empty.textContent = 'Start a conversation to see your stats here.';
+    empty.textContent = t('stats.empty');
     statsLanguageList.appendChild(empty);
     return;
   }
   data.languages.forEach((bucket) => statsLanguageList.appendChild(buildLanguageCard(bucket)));
 }
 
+// A single line of hint text for the list of languages (loading, failure).
+function statsMessage(text) {
+  const message = document.createElement('p');
+  message.className = 'field-hint';
+  message.textContent = text;
+  return message;
+}
+
 async function populateStatsPane() {
   if (!currentProfile) return;
-  statsLanguageList.innerHTML = '<p class="field-hint">Loading...</p>';
+  statsLanguageList.replaceChildren(statsMessage(t('common.loading')));
   try {
     const res = await fetch(`/api/profiles/${currentProfile.id}/stats`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     renderStatsPane(data);
   } catch (e) {
-    statsLanguageList.innerHTML = '<p class="field-hint">Could not load stats - check your connection.</p>';
+    statsLanguageList.replaceChildren(statsMessage(t('stats.load_failed')));
   }
 }

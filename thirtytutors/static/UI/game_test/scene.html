@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="{{ ui_lang() }}" dir="{{ ui_dir() }}" data-script="{{ ui_script() }}">
+<head>
+<meta charset="UTF-8" />
+{% include "pages/_i18n_head.html" %}
+<title>Room + Character Test</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; background: #141821; }
+  canvas { display: block; }
+
+  #characterSelect {
+    position: fixed; inset: 0; z-index: 11;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(20, 24, 33, 0.95);
+    color: #ede9e3; text-align: center;
+  }
+  #characterSelect.hidden { display: none; }
+  #characterSelect h2 { margin: 0 0 12px; }
+  #characterSelect select {
+    display: block; margin: 4px auto 14px; padding: 6px 10px;
+    font-size: 14px; min-width: 220px;
+  }
+  #characterSelect button {
+    padding: 8px 22px; font-size: 14px; cursor: pointer;
+    background: #3a4560; color: #ede9e3; border: 1px solid #4c597a; border-radius: 4px;
+  }
+  #characterSelect button:disabled { opacity: 0.5; cursor: default; }
+  #characterSelect p { margin: 8px 0 0; color: #a9b0bd; font-size: 13px; min-height: 16px; }
+
+  #blocker {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(20, 24, 33, 0.85);
+    color: #ede9e3; text-align: center; cursor: pointer;
+  }
+  #blocker.hidden { display: none; }
+  #blocker h2 { margin: 0 0 8px; }
+  #blocker p { margin: 4px 0; color: #a9b0bd; font-size: 14px; }
+
+  #status {
+    position: fixed; left: 16px; bottom: 16px; z-index: 4;
+    color: #a9b0bd; font-size: 12px; text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    max-width: 360px; pointer-events: none;
+  }
+
+  #interactPrompt {
+    position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 6;
+    padding: 8px 16px; border-radius: 6px;
+    background: rgba(20, 24, 33, 0.8); color: #ede9e3; font-size: 15px;
+    border: 1px solid #4c597a; pointer-events: none;
+    white-space: pre-line; text-align: center;
+  }
+  #interactPrompt.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div id="characterSelect">
+  <div>
+    <h2>Choose your character</h2>
+    <select id="avatarSelect" disabled></select>
+    <br />
+    <button id="startBtn" disabled>Start</button>
+    <p id="selectStatus">Loading avatar list...</p>
+  </div>
+</div>
+
+<div id="blocker" class="hidden">
+  <div>
+    <h2>Click to play</h2>
+    <p id="helpMove"></p>
+    <p id="helpUse"></p>
+    <p id="helpDrive"></p>
+    <p id="helpCamera"></p>
+    <p>K: show / hide collision outlines &nbsp;&middot;&nbsp; P: item placement mode</p>
+  </div>
+</div>
+<div id="status"></div>
+<div id="interactPrompt" class="hidden"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/jsm/",
+    "talkinghead": "/vendor/talkinghead/modules/talkinghead.mjs"
+  }
+}
+</script>
+
+<script type="module">
+  import * as THREE from "three";
+  import { Sky } from "three/addons/objects/Sky.js";
+  import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
+  import { loadCharacter, fetchAvailableAvatars, CHARACTER_RADIUS } from "/game_test/character.js";
+  import { loadRoom, ROOMS } from "/game_test/room.js";
+  import { resolveMovement, findNearestClearPoint, createColliderOutlines, isLineClear, isPositionBlocked } from "/game_test/collision.js";
+  import { createZone, updateZones } from "/game_test/zones.js";
+  import { findSeatFor } from "/game_test/interactions.js";
+  import { findVehicleFor } from "/game_test/vehicle.js";
+  import { canReachDoor } from "/game_test/doors.js";
+  import { createPicker, resolveTarget, loadItemNames } from "/game_test/picking.js";
+  import { createHeadZoom, itemObjects, MAX_HEAD_ZOOM } from "/game_test/head_zoom.js";
+  import { createCameraArm, showHeadParts, placeFirstPersonCamera, CAMERA_NEAR, ABOVE_MIN_ARM } from "/game_test/camera_arm.js";
+  import { createCameraBlockers } from "/game_test/camera_blockers.js";
+  import { findStepAway } from "/game_test/step_away.js";
+  import { findUnstuckSpot } from "/game_test/unstuck.js";
+  import { createChairs } from "/game_test/chairs.js";
+  import { seatAlong } from "/game_test/furniture_seats.js";
+  import { ITEM_NAMES_URL } from "/game_test/asset_paths.js";
+  import { createMirrors } from "/game_test/mirror.js";
+  import { createKeyMap, loadBindings } from "/game_test/controls.js";
+  import { mountSettings } from "/game_test/settings_ui.js";
+  import {
+    PRESETS, loadGraphics, effectivePreset, pixelRatioFor, detectPreset,
+  } from "/game_test/graphics.js";
+  import { createLoadingScreen } from "/game_test/loading_screen.js";
+  import { createPauseMenu, createMouseHint } from "/game_test/pause_menu.js";
+  import { createGameState } from "/game_test/game_state.js";
+  import { createTutor } from "/game_test/tutor.js";
+  import { installClientLog } from "/game_test/client_log.js";
+  import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+  installClientLog();
+
+  // The interface language (see scripts/i18n.js, loaded in the head).
+  const { t } = window;
+  const INITIAL_CAMERA_DISTANCE = 4.2;
+  const MIN_CAMERA_DISTANCE = 1.8;
+  const MAX_CAMERA_DISTANCE = 9;
+  const ZOOM_WHEEL_SPEED = 0.0035; // multiplies raw wheel deltaY (~100/notch on most mice)
+  const ZOOM_KEY_SPEED = 4;        // meters/second while +/- is held
+  const HEAD_ZOOM_KEY_SPEED = 2;   // meters/second the head-view camera moves forward while + is held
+  const CAMERA_LOOK_HEIGHT = 1.4;
+  const MOUSE_PITCH_MIN = 0.15;  // radians from straight down
+  const MOUSE_PITCH_MAX = Math.PI - 0.3;
+  // Driving: the camera backs off to at least this distance, a car must be
+  // slower than EXIT_MAX_SPEED (meters/second) to get out of, and after the
+  // mouse has been still for CAMERA_FOLLOW_DELAY_MS the camera swings behind
+  // the car at CAMERA_FOLLOW_RATE (per second).
+  const DRIVING_CAMERA_DISTANCE = 6.5;
+  const EXIT_MAX_SPEED = 2;
+  const CAMERA_FOLLOW_DELAY_MS = 1500;
+  const CAMERA_FOLLOW_RATE = 1.8;
+  // While the car reverses (faster than REVERSE_VIEW_SPEED meters/second
+  // backwards) the camera swings round to the front of the car, so the view
+  // is toward where the car is going; it stays there until the car drives
+  // forward again. The swing starts REVERSE_FOLLOW_DELAY_MS after the mouse
+  // stops, at REVERSE_FOLLOW_RATE (per second).
+  const REVERSE_VIEW_SPEED = 1;
+  const REVERSE_FOLLOW_DELAY_MS = 250;
+  const REVERSE_FOLLOW_RATE = 3.5;
+
+  // Open-world zones: each loads only once the player gets near it and
+  // unloads again once they've walked away (see zones.js) - replaces the
+  // old approach of loading every room/building/street up front
+  // regardless of where the player actually is. The city zone wraps the
+  // hand-assembled city (ROOMS.city in room.js, built in Blender) as a
+  // single loadable unit.
+  // Must match room.js's ROOMS.city offsetX/offsetZ exactly - this is
+  // where the city's own local origin (the intersection piece) actually
+  // lands in world space, not a description of its size or shape.
+  const CITY_ORIGIN = { x: 0, z: 250 };
+  // Both radii are Infinity: the city is the only zone and is visible from
+  // wherever the player stands, so loading it late would only leave a window
+  // with no colliders or ground. It is never unloaded; its GPU memory cost
+  // is fixed.
+  const CITY_LOAD_RADIUS = Infinity;
+
+  // scene.html loads the whole city; scene.html?room=house loads only the home (ROOMS.house) with a bank of fog around
+  // its fence.
+  const HOUSE_ONLY = new URLSearchParams(location.search).get('room') === 'house';
+
+  // ?mode=app&profile_id=<id>&slot_id=<id>: the game as the app opens it. The avatar of that saved game starts
+  // right away behind a loading screen (see the end of this script); without it the page is the developer page
+  // with its character list.
+  const APP_PARAMS = new URLSearchParams(location.search);
+  const APP_MODE = APP_PARAMS.get('mode') === 'app';
+  // Reports one loading step to the loading screen; does nothing without one.
+  let loadProgress = () => {};
+  // The saved game that was opened (the slot the server returned) and the code that saves and restores it.
+  let savedSlot = null;
+  let gameState = null;
+  // The tutor of the saved game (see tutor.js); null on the developer page.
+  let tutor = null;
+
+  function createCityZone() {
+    return createZone({
+      id: 'city',
+      center: CITY_ORIGIN,
+      loadRadius: CITY_LOAD_RADIUS,
+      unloadRadius: Infinity,
+      load: (scene) => loadRoom(scene, HOUSE_ONLY ? ROOMS.house : ROOMS.city, {
+        onProgress: (fraction) => loadProgress('house', fraction, t('loading.house')),
+      }),
+    });
+  }
+
+  const ZONES = [createCityZone()];
+
+  const statusEl = document.getElementById('status');
+  const blocker = document.getElementById('blocker');
+  const characterSelectEl = document.getElementById('characterSelect');
+  const avatarSelectEl = document.getElementById('avatarSelect');
+  const startBtn = document.getElementById('startBtn');
+  const selectStatusEl = document.getElementById('selectStatus');
+  const interactPrompt = document.getElementById('interactPrompt');
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#1b2130');
+  // Fog is tuned for the outdoor city scale (buildings/street now extend
+  // well past 50m from spawn), not the original single-room test - near/
+  // far pushed out so the street doesn't visibly fade out while still
+  // walkable.
+  scene.fog = new THREE.Fog('#bfd4e0', 40, 220);
+
+  const BASE_FOV = 60; // degrees
+  const camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, CAMERA_NEAR, 500);
+
+  // The graphics setting (see graphics.js). Anti-aliasing is a renderer option, so it is read here; the developer
+  // page uses full quality unless a preset was chosen explicitly.
+  const graphics = await loadGraphics();
+  let activePreset = effectivePreset(graphics, APP_MODE ? 'medium' : 'high');
+  const renderer = new THREE.WebGLRenderer({ antialias: PRESETS[activePreset].antialias });
+  renderer.setPixelRatio(pixelRatioFor(activePreset, window.devicePixelRatio));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  // The placement drawer (placement.js) takes the right side of the window; the game view uses the rest.
+  const gameWidth = () => window.innerWidth - (window.__placement ? window.__placement.drawerWidth : 0);
+  window.addEventListener('resize', () => {
+    camera.aspect = gameWidth() / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(gameWidth(), window.innerHeight);
+  });
+
+  scene.add(new THREE.HemisphereLight(0xe8ecf5, 0x30251c, 1.1));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(6, 12, 6);
+  scene.add(sun);
+
+  // Image-based lighting. Without an environment map shiny (metallic) materials
+  // reflect nothing and render black. A neutral room gives them something to
+  // reflect. Tune it live in the browser console with
+  // window.__setEnvironmentIntensity(0.3); keep objects out of it by adding
+  // object name prefixes to ENV_EXCLUDE_PREFIXES (or window.__excludeFromEnvironment('Name')).
+  const ENVIRONMENT_INTENSITY = 0.2;
+  const ENV_EXCLUDE_PREFIXES = [];
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = ENVIRONMENT_INTENSITY;
+  const noEnvironment = pmrem.fromScene(new THREE.Scene(), 0).texture;
+  pmrem.dispose();
+  function excludeFromEnvironment(prefix) {
+    scene.traverse((object) => {
+      if (!object.isMesh || !object.material) return;
+      for (let node = object; node && node !== scene; node = node.parent) {
+        if (node.name.startsWith(prefix)) {
+          for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+            material.envMap = noEnvironment;
+            material.needsUpdate = true;
+          }
+          return;
+        }
+      }
+    });
+  }
+  window.__excludeFromEnvironment = excludeFromEnvironment;
+  window.__setEnvironmentIntensity = (value) => { scene.environmentIntensity = value; };
+
+  // Applies a graphics preset to the running game: the render resolution and the strength of the environment
+  // reflections.
+  function applyGraphics(presetKey) {
+    activePreset = presetKey;
+    renderer.setPixelRatio(pixelRatioFor(presetKey, window.devicePixelRatio));
+    scene.environmentIntensity = PRESETS[presetKey].environment;
+  }
+  applyGraphics(activePreset);
+
+  // Sky.js is three.js's own physically-based atmospheric scattering
+  // shader (a huge inward-facing sphere) - it replaces the flat
+  // scene.background color with a real gradient sky, brighter/hazier
+  // near the horizon, blue overhead, that changes with the sun's
+  // position. It has no cloud rendering of its own (clouds would need a
+  // separate texture/mesh, not attempted here), but sun+sky alone
+  // already reads as "outdoors" rather than the flat test-room color.
+  const sky = new Sky();
+  sky.scale.setScalar(450000);
+  scene.add(sky);
+
+  // Sun elevation/azimuth in degrees - elevation measured up from the
+  // horizon (90 = straight overhead), azimuth is compass heading. These
+  // values (mid-morning, sun somewhat to the south-east) are a starting
+  // point to look at, not derived from anything - adjust to taste.
+  const SUN_ELEVATION_DEG = 35;
+  const SUN_AZIMUTH_DEG = 135;
+  {
+    const phi = THREE.MathUtils.degToRad(90 - SUN_ELEVATION_DEG);
+    const theta = THREE.MathUtils.degToRad(SUN_AZIMUTH_DEG);
+    const sunDirection = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
+    sky.material.uniforms['sunPosition'].value.copy(sunDirection);
+    // Point the existing directional light along the same direction as
+    // the sky's sun, so cast shadows/highlights visually agree with
+    // where the sky shader is showing the sun's glow. Distance (200) is
+    // arbitrary - only the direction from the origin matters for a
+    // directional light.
+    sun.position.copy(sunDirection).multiplyScalar(200);
+  }
+
+  // --- Character-selection screen (same flow as character_test.html).
+  if (!APP_MODE) (async () => {
+    const avatars = await fetchAvailableAvatars();
+    if (avatars.length === 0) {
+      selectStatusEl.textContent = 'No avatars found under /avatar - has `thirtytutors setup` been run?';
+      return;
+    }
+    avatarSelectEl.innerHTML = avatars.map((name) => `<option value="${name}">${name}</option>`).join('');
+    avatarSelectEl.disabled = false;
+    startBtn.disabled = false;
+    selectStatusEl.textContent = '';
+  })();
+
+  // Everything in the character-selection list is a voice name, and
+  // /api/voices says which of those voices is male or female - that decides
+  // which sitting and lying clips the character uses.
+  async function fetchAvatarGender(name) {
+    try {
+      const res = await fetch('/api/voices');
+      const { voices } = await res.json();
+      const voice = (voices || []).find((v) => v.name === name);
+      return voice && String(voice.gender).toLowerCase() === 'male' ? 'male' : 'female';
+    } catch (e) {
+      return 'female';
+    }
+  }
+
+  // The name the player knows a tutor by is the voice's alias (VOICE_OPTIONS in constants.py), not the
+  // voice name; the voice name is used when the voice has no alias.
+  async function fetchTutorName(voiceName) {
+    try {
+      const res = await fetch('/api/voices');
+      const { voices } = await res.json();
+      const voice = (voices || []).find((v) => v.name === voiceName);
+      return (voice && voice.alias) || voiceName || t('tutor.default_name');
+    } catch (e) {
+      return voiceName || t('tutor.default_name');
+    }
+  }
+
+  // --- Keyboard input
+  const keys = { forward: false, back: false, left: false, right: false, brake: false, run: false, zoomIn: false, zoomOut: false };
+  // One-shot requests (a key press, not a held key), consumed by the
+  // render loop on its next frame.
+  const actionRequests = { interact: false, layDown: false, kneel: false, jump: false, unstuck: false, headlights: false };
+  // The camera views the V key cycles through: behind the character, in its head, and from above
+  // (the mouse turns that one left and right only; see camera_arm.js).
+  const VIEW_MODES = ['behind', 'head', 'above'];
+  let viewMode = 'behind';
+  let keyMap = createKeyMap(await loadBindings());
+  // What a press of each one-shot action does.
+  const pressHandlers = {
+    interact: () => { actionRequests.interact = true; },
+    headlights: () => { actionRequests.headlights = true; },
+    kneel: () => { actionRequests.kneel = true; },
+    jump: () => { actionRequests.jump = true; },
+    unstuck: () => { actionRequests.unstuck = true; },
+    askAboutItem: () => { if (tutor) tutor.askAboutPicked(); },
+    tutorTranscript: () => { if (tutor) tutor.toggleTranscript(); },
+    viewCycle: () => {
+      viewMode = VIEW_MODES[(VIEW_MODES.indexOf(viewMode) + 1) % VIEW_MODES.length];
+      cameraArm.setHeadView(viewMode === 'head');
+      headZoom = 0;
+      camera.fov = BASE_FOV;
+      camera.updateProjectionMatrix();
+    },
+  };
+  window.addEventListener('keydown', (e) => {
+    if (!APP_MODE && window.__placement && window.__placement.handleKeyDown(e)) return;
+    if (pauseMenu && pauseMenu.isOpen()) return;
+    if (tutor && tutor.locked) {
+      // The player cannot act while the tutor answers, but can still open or close the transcript.
+      const noModifier = !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (!e.repeat && noModifier && keyMap.actionsFor(e.code).some((action) => action.id === 'tutorTranscript')) {
+        pressHandlers.tutorTranscript();
+      }
+      return;
+    }
+    const actions = keyMap.actionsFor(e.code);
+    for (const action of actions) {
+      if (action.type === 'hold') keys[action.flag] = true;
+    }
+    if (e.repeat) return;
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      for (const action of actions) {
+        if (action.type !== 'press') continue;
+        if (action.preventDefault) e.preventDefault();
+        pressHandlers[action.id]();
+      }
+    }
+    if (!APP_MODE && e.code === 'KeyK') window.__showColliders = !window.__showColliders;
+  });
+  window.addEventListener('keyup', (e) => {
+    if (window.__placement) window.__placement.handleKeyUp(e);
+    for (const action of keyMap.actionsFor(e.code)) {
+      if (action.type === 'hold') keys[action.flag] = false;
+    }
+  });
+
+  // The "Click to play" help lists the player's own keys.
+  function renderHelp() {
+    const key = (id, slot) => keyMap.label(id, slot);
+    const lines = (id, parts) => { document.getElementById(id).textContent = parts.join(' \u00b7 '); };
+    const move = ['moveForward', 'moveLeft', 'moveBack', 'moveRight'];
+    const alternates = move.map((id) => key(id, 1)).filter(Boolean);
+    lines('helpMove', [
+      `${move.map((id) => key(id, 0)).join(' ')}${alternates.length ? ` / ${alternates.join(' ')}` : ''}: move`,
+      'Mouse: look around',
+      `${keyMap.label('run')}: run`,
+      `${keyMap.label('jump')}: jump`,
+      `${keyMap.label('unstuck')}: free the character if it is stuck`,
+      'ESC: release mouse',
+    ]);
+    lines('helpUse', [
+      `${keyMap.label('pointerToggle')}: show / hide the pointer, then ${keyMap.label('pick')} picks a door, car, bench or other object (it glows), then ${keyMap.label('interact')} uses it: open / close a door, get in a car, sit on a bench`,
+      `${keyMap.label('interact')} in a car: get out`,
+      `${keyMap.label('kneel')}: kneel / get up`,
+      `${keyMap.label('talkToTutor')}: hold to talk to your tutor \u00b7 ${keyMap.label('askAboutItem')}: ask the tutor about the picked object`,
+      `${keyMap.label('tutorTranscript')}: show / hide what the tutor said (the scroll wheel scrolls it while it is open)`,
+      'any movement key: stand up',
+    ]);
+    lines('helpDrive', [
+      `${keyMap.label('moveForward')} accelerate`,
+      `${keyMap.label('moveBack')} reverse`,
+      `${keyMap.label('brake')} brake`,
+      `${key('moveLeft', 0)} / ${key('moveRight', 0)} steer`,
+      `${keyMap.label('headlights')} headlights`,
+    ]);
+    if (tutor) tutor.refreshHints();
+    lines('helpCamera', [
+      `Scroll wheel or ${key('zoomIn', 0)} / ${key('zoomOut', 0)}: zoom camera (in the head view it moves the camera forward)`,
+      `${keyMap.label('viewCycle')}: camera view (behind / head / close)`,
+    ]);
+  }
+  renderHelp();
+
+  // --- Camera zoom
+  let cameraDistance = INITIAL_CAMERA_DISTANCE;
+  // In the head view the wheel and +/- move the camera forward from the eyes by this many meters.
+  let headZoom = 0;
+  // The furniture items the head-view camera must not pass through; filled in once the item names are loaded.
+  let zoomBlockers = () => [];
+  window.addEventListener('wheel', (e) => {
+    if (tutor && tutor.transcriptOpen) {
+      tutor.scrollTranscript(e.deltaY);
+      return;
+    }
+    if (viewMode === 'head') {
+      headZoom = THREE.MathUtils.clamp(headZoom - e.deltaY * ZOOM_WHEEL_SPEED, 0, MAX_HEAD_ZOOM);
+      return;
+    }
+    cameraDistance = THREE.MathUtils.clamp(
+      cameraDistance + e.deltaY * ZOOM_WHEEL_SPEED,
+      MIN_CAMERA_DISTANCE,
+      MAX_CAMERA_DISTANCE
+    );
+  }, { passive: true });
+
+  function updateZoom(dt) {
+    if (keys.zoomIn === keys.zoomOut) return;
+    const sign = keys.zoomOut ? 1 : -1;
+    if (viewMode === 'head') {
+      headZoom = THREE.MathUtils.clamp(headZoom - sign * HEAD_ZOOM_KEY_SPEED * dt, 0, MAX_HEAD_ZOOM);
+      return;
+    }
+    cameraDistance = THREE.MathUtils.clamp(cameraDistance + sign * ZOOM_KEY_SPEED * dt, MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
+  }
+
+  // --- Mouse-look, third-person (see character_test.html for the full
+  // reasoning behind reusing PointerLockControls this way and the 'YXZ'
+  // rotation-order fix).
+  const lookRig = new THREE.PerspectiveCamera();
+  lookRig.rotation.order = 'YXZ';
+  const pointerControls = new PointerLockControls(lookRig, renderer.domElement);
+
+  blocker.addEventListener('click', () => pointerControls.lock());
+  // The developer page shows the "Click to play" screen when the pointer is released; the app's game shows
+  // its menu instead (see the end of this script), and a click on the game captures the pointer again.
+  pointerControls.addEventListener('lock', () => {
+    blocker.classList.add('hidden');
+    if (pauseMenu) pauseMenu.hide();
+    if (mouseHint) mouseHint.hide();
+  });
+  pointerControls.addEventListener('unlock', () => {
+    if (window.__placement && window.__placement.active) return;
+    if (APP_MODE) {
+      if (gameReady) {
+        pauseMenu.show();
+        gameState.save({ onlyIfChanged: true });
+      }
+    } else {
+      blocker.classList.remove('hidden');
+    }
+  });
+  renderer.domElement.addEventListener('click', () => {
+    if (pointerControls.isLocked) return;
+    const placing = window.__placement && window.__placement.active;
+    if (placing || (APP_MODE && gameReady)) pointerControls.lock();
+  });
+  pointerControls.minPolarAngle = MOUSE_PITCH_MIN;
+  pointerControls.maxPolarAngle = MOUSE_PITCH_MAX;
+
+  // When the mouse last moved, for the follow-camera delay while driving.
+  let lastMouseMove = 0;
+  document.addEventListener('mousemove', () => { lastMouseMove = performance.now(); });
+
+  // How far above whatever surface is under the camera's XZ position it
+  // must stay. This is a separate check from the wall probe (camera_arm.js),
+  // which only knows about
+  // colliders (buildings/trees/etc, deliberately NOT street/sidewalk
+  // tiles, which are walkable ground, not obstacles), so without this
+  // the camera has nothing stopping it from swinging down through the
+  // street when looking up (the orbit camera deliberately dips low and
+  // back in that direction, the same way over-the-shoulder cameras in
+  // most third-person games do, to keep the sky in frame - the dip
+  // itself isn't the bug, having nothing to stop it at ground level is).
+  const CAMERA_GROUND_MARGIN = 0.3;
+  // How fast (meters/second) the ground clamp is allowed to push the
+  // camera upward. An earlier version applied this instantly (a hard
+  // Math.max, every frame) - the camera's own xz position, which sits
+  // meters away from the character depending on zoom/orbit angle, very
+  // often crosses a curb/step height boundary independently of the
+  // character's own smoothed step transition. An instant snap there,
+  // immediately followed by camera.lookAt(target) re-orienting toward a
+  // target that DIDN'T jump, reads as a sudden camera rotation - at a
+  // typical few-meter orbit distance, even a 0.15m instant position jump
+  // forces a large swing in the angle needed to keep looking at the same
+  // point. Rate-limiting the rise avoids that; it does mean the camera
+  // can be very briefly below the ground clamp's target height while
+  // catching up, rather than never at all - preferred over the visible
+  // snap.
+  const CAMERA_GROUND_RISE_SPEED = 3;
+
+  // The camera's look target and orbit distance are smoothed so that small
+  // frame-to-frame changes in the character's position (while sitting or
+  // lying, where the character is placed by measuring its pose every
+  // frame) or in the wall-collision hit distance don't read as the screen
+  // shaking. The target is only smoothed while `smoothTarget` is true; the
+  // distance moves in instantly when a wall is closer and eases out when
+  // the way clears.
+  const smoothedTarget = new THREE.Vector3();
+  let smoothedDistance = null;
+  const TARGET_SMOOTHING = 10;   // per second
+  const DISTANCE_SMOOTHING = 6;  // per second
+
+  // Orbit camera against the ground: the farthest distance (up to
+  // maxDistance) along `offset`'s direction from `target` at which the
+  // camera, and every point of the line out to it, stays CAMERA_GROUND_MARGIN
+  // above the ground. Looking up swings the camera low and back; this pulls
+  // it in toward the character instead of letting it go under the floor.
+  // Places with no ground piece (height null) count as clear.
+  const GROUND_RAY_SAMPLES = 12;
+  const MIN_ORBIT_DISTANCE = 0.8;
+  // How far above a camera position the ground lookup may find a surface:
+  // enough to catch a camera that has dipped below the floor, but not the
+  // roof of a building the camera is next to. Surfaces above the look target
+  // are never ground either, so the roof or ceiling over a porch or a garage
+  // is not taken for the floor the camera must stay above.
+  const CAMERA_GROUND_REACH = 1.0;
+  const orbitDir = new THREE.Vector3();
+  const orbitPoint = new THREE.Vector3();
+  function limitDistanceAboveGround(target, offset, maxDistance, groundHeightAt) {
+    orbitDir.copy(offset).normalize();
+    const clearAt = (d) => {
+      orbitPoint.copy(target).addScaledVector(orbitDir, d);
+      const ground = groundHeightAt(orbitPoint.x, orbitPoint.z, Math.min(orbitPoint.y + CAMERA_GROUND_REACH, target.y));
+      return ground === null || orbitPoint.y >= ground + CAMERA_GROUND_MARGIN;
+    };
+    for (let i = 1; i <= GROUND_RAY_SAMPLES; i++) {
+      const blockedAt = (maxDistance * i) / GROUND_RAY_SAMPLES;
+      if (clearAt(blockedAt)) continue;
+      let clear = (maxDistance * (i - 1)) / GROUND_RAY_SAMPLES;
+      let blocked = blockedAt;
+      for (let step = 0; step < 6; step++) {
+        const mid = (clear + blocked) / 2;
+        if (clearAt(mid)) clear = mid;
+        else blocked = mid;
+      }
+      return Math.min(maxDistance, Math.max(MIN_ORBIT_DISTANCE, clear));
+    }
+    return maxDistance;
+  }
+
+  const cameraArm = createCameraArm(limitDistanceAboveGround);
+  const cameraBlockers = createCameraBlockers();
+  const armSolution = { firstPerson: false, pushed: false, direction: new THREE.Vector3(), distance: 0 };
+
+  // In the view from above the field of view widens as the arm gets short, so that the character and what
+  // is around it stay in the frame; in the other views it is the normal one.
+  const ABOVE_FOV = 80;        // degrees, with the shortest arm
+  const ABOVE_FOV_FROM = 2.5;  // meters of arm below which the field of view starts to widen
+  const FOV_SMOOTHING = 6;
+  function easeFieldOfView(armLength, dt) {
+    const t = THREE.MathUtils.clamp((ABOVE_FOV_FROM - armLength) / (ABOVE_FOV_FROM - ABOVE_MIN_ARM), 0, 1);
+    const target = BASE_FOV + (ABOVE_FOV - BASE_FOV) * t;
+    if (Math.abs(target - camera.fov) < 0.01) return;
+    camera.fov += (target - camera.fov) * (1 - Math.exp(-FOV_SMOOTHING * dt));
+    camera.updateProjectionMatrix();
+  }
+
+  const headZoomProbe = createHeadZoom();
+  const zoomDirection = new THREE.Vector3();
+  // Moves the head-view camera forward by headZoom meters, or as far as it can go before touching
+  // something; headZoom then holds the distance actually travelled.
+  function zoomHeadView(colliders) {
+    if (headZoom <= 0) return;
+    camera.getWorldDirection(zoomDirection);
+    headZoom = headZoomProbe.room(camera.position, zoomDirection, headZoom, colliders || [], zoomBlockers());
+    camera.position.addScaledVector(zoomDirection, headZoom);
+  }
+
+  function updateCamera(armature, colliders, groundHeightAt, dt, smoothTarget, allowFirstPerson) {
+    if (!armature) return;
+
+    const yaw = lookRig.rotation.y;
+    const pitch = lookRig.rotation.x;
+    const rawTarget = new THREE.Vector3(armature.position.x, armature.position.y + CAMERA_LOOK_HEIGHT, armature.position.z);
+    if (smoothTarget && smoothedDistance !== null) smoothedTarget.lerp(rawTarget, 1 - Math.exp(-TARGET_SMOOTHING * dt));
+    else smoothedTarget.copy(rawTarget);
+    const target = smoothedTarget;
+    // Inside a building the camera is kept off the floors by the building's
+    // collision grid, so the ground clamps below, which would lift it over
+    // every stair behind the character, are not used there.
+    if (colliders && colliders.some((c) => c.walkIn && !c.disabled && c.box.containsPoint(target))) groundHeightAt = null;
+    // The arm from the character out to the camera: a sphere is swept along
+    // it so the camera and its near clip plane stay clear of walls. With too
+    // little room behind the character the camera goes into its head instead
+    // (see camera_arm.js); the view from above looks down at a fixed angle,
+    // never goes into the head, and keeps the arm at least ABOVE_MIN_ARM long,
+    // so the camera may then sit past a ceiling.
+    // Distances shrink at once and ease back out, so a wall never shows
+    // through while the camera recovers.
+    cameraArm.solve(target, yaw, pitch, cameraDistance, colliders, dt, groundHeightAt, allowFirstPerson, armSolution, viewMode === 'above');
+    showHeadParts(armature, !armSolution.firstPerson);
+    if (armSolution.firstPerson) {
+      placeFirstPersonCamera(camera, armature, yaw, pitch);
+      if (viewMode === 'head') zoomHeadView(colliders);
+      return;
+    }
+    let actualDistance = armSolution.distance;
+    smoothedDistance = smoothedDistance === null || actualDistance < smoothedDistance
+      ? actualDistance
+      : smoothedDistance + (actualDistance - smoothedDistance) * (1 - Math.exp(-DISTANCE_SMOOTHING * dt));
+    actualDistance = smoothedDistance;
+    easeFieldOfView(viewMode === 'above' ? actualDistance : Infinity, dt);
+
+    camera.position.copy(target).addScaledVector(armSolution.direction, actualDistance);
+    if (groundHeightAt) {
+      const groundY = groundHeightAt(camera.position.x, camera.position.z, Math.min(camera.position.y + CAMERA_GROUND_REACH, target.y));
+      if (groundY !== null) {
+        const minY = groundY + CAMERA_GROUND_MARGIN;
+        if (camera.position.y < minY) {
+          camera.position.y = Math.min(minY, camera.position.y + CAMERA_GROUND_RISE_SPEED * dt);
+        }
+      }
+    }
+    camera.lookAt(target);
+  }
+
+  startBtn.addEventListener('click', async () => {
+    startBtn.disabled = true;
+    avatarSelectEl.disabled = true;
+    selectStatusEl.textContent = 'Loading...';
+
+    const gender = await fetchAvatarGender(avatarSelectEl.value);
+    console.log(`[scene] avatar "${avatarSelectEl.value}" uses the ${gender} sitting and lying clips`);
+    const character = await loadCharacter(avatarSelectEl.value, {
+      scene, camera, statusEl, gender,
+      onProgress: (step, fraction, label) => loadProgress(step, fraction, label),
+    });
+
+    // Colliders change over time now (zones load/unload as the player
+    // moves), so - unlike the old single Promise.all snapshot - `collide`
+    // and the camera must read whatever this variable currently holds on
+    // every call, not a value captured once at start. updateZones
+    // reassigns it each time it resolves.
+    let currentColliders = [];
+    let currentSeats = [];
+    let currentGround = { heightAt: () => null };
+    let currentVehicles = [];
+    let currentDoors = [];
+    let currentWater = [];
+    let currentLadders = [];
+    let currentRoots = [];
+    let drivenVehicle = null;
+    let reverseView = false;
+    let approach = null;
+    let leavingVehicle = null;
+    let cameraDistanceBeforeDriving = null;
+    // Debug view of what blocks the character (toggled with K): outlines
+    // are rebuilt whenever the loaded colliders change.
+    let colliderOutlines = null;
+    let colliderOutlinesFor = null;
+    let colliderOutlinesState = '';
+    // Stepping out of the way of a door or drawer that would sweep through the character: to the
+    // nearest free, level spot within STEP_AWAY_MAX meters (see step_away.js), plus a little extra
+    // so the character ends up clear of the swing. Within STEP_BACKWARD_LIMIT radians of straight
+    // away from the door the character walks backward, facing the door; otherwise it walks forward
+    // and turns to the door at the end.
+    const STEP_AWAY_MAX = 3.2;
+    const STEP_AWAY_EXTRA = 0.05;
+    const STEP_BACKWARD_LIMIT = Math.PI / 3;
+    let doorNote = null;
+    // Whether the character can stand at (x, z): nothing in the way and level ground. Where the
+    // world has no ground at all (an area that is not built yet), a character who stands on no
+    // ground themselves (`startedOnNoGround`) may step onto no ground.
+    let startedOnNoGround = false;
+    const canStandAt = (x, z) => {
+      const feetY = character.feetY;
+      if (isPositionBlocked(x, z, CHARACTER_RADIUS, currentColliders, feetY)) return false;
+      const ground = currentGround.heightAt(x, z, feetY + 0.4);
+      return ground === null ? startedOnNoGround : Math.abs(ground - feetY) <= 0.15;
+    };
+    // Sitting down on chairs and sofas, and getting up (see chairs.js). The colliders of the
+    // seat being used are not counted, so the character can walk to a chair that stands close to a
+    // table.
+    const withoutCollider = (ignore) => {
+      if (!ignore) return currentColliders;
+      const names = new Set(Array.isArray(ignore) ? ignore : [ignore]);
+      return currentColliders.filter((c) => !names.has(c.name));
+    };
+    const chairs = createChairs({
+      character,
+      getPosition: () => character.head.armature.position,
+      getColliders: () => currentColliders,
+      isFree: (x, z, ignore, radius = CHARACTER_RADIUS, feetY = character.feetY) => {
+        if (isPositionBlocked(x, z, radius, withoutCollider(ignore), feetY)) return false;
+        const ground = currentGround.heightAt(x, z, feetY + 0.4);
+        return ground === null ? startedOnNoGround : Math.abs(ground - feetY) <= 0.15;
+      },
+      isOpen: (x, z, radius, ignore, feetY = character.feetY) => !isPositionBlocked(x, z, radius, withoutCollider(ignore), feetY),
+      blockersAt: (x, z, radius = CHARACTER_RADIUS, feetY = character.feetY) => currentColliders
+        .filter((c) => isPositionBlocked(x, z, radius, [c], feetY))
+        .map((c) => c.name),
+    });
+    // While a door or drawer moves (and while the character first walks out of its way) and during the chair sequences
+    // (walking to a seat, sitting down, standing up) the movement keys do nothing, so nothing interrupts them.
+    let activeDoor = null;
+    let doorStepping = false;
+    const doorLocked = () => doorStepping || (activeDoor !== null && activeDoor.isMoving());
+    const inputLocked = () => doorLocked() || chairs.suppressKeys;
+    // The unstuck key: a character who stands inside an obstacle (an open drawer, for example) is put on the nearest
+    // free, level spot (see unstuck.js); a character who is not inside anything stays where they are.
+    const UNSTUCK_MAX_DISTANCE = 3;
+    const UNSTUCK_MARGIN = 0.1;
+    function unstick() {
+      const { x, z } = character.head.armature.position;
+      const feetY = character.feetY;
+      startedOnNoGround = currentGround.heightAt(x, z, feetY + 0.4) === null;
+      const isLevel = (px, pz) => {
+        const ground = currentGround.heightAt(px, pz, feetY + 0.4);
+        return ground === null ? startedOnNoGround : Math.abs(ground - feetY) <= 0.15;
+      };
+      const spot = findUnstuckSpot({
+        x, z, maxDistance: UNSTUCK_MAX_DISTANCE,
+        isInside: (px, pz) => isPositionBlocked(px, pz, CHARACTER_RADIUS, currentColliders, feetY),
+        isFree: (px, pz) => !isPositionBlocked(px, pz, CHARACTER_RADIUS + UNSTUCK_MARGIN, currentColliders, feetY)
+          && !currentVehicles.some((vehicle) => vehicle.pushOutCircle(px, pz, CHARACTER_RADIUS, feetY))
+          && isLevel(px, pz),
+      });
+      if (!spot) return;
+      const ground = currentGround.heightAt(spot.x, spot.z, feetY + 0.4);
+      character.placeAt(spot.x, ground !== null ? ground : feetY, spot.z);
+    }
+    // Static colliders first, then the cars: a character can't walk through one (a car on another floor does not count).
+    let lastVehicleBlock = '';
+    const collide = (position, dx, dz) => {
+      const allowed = resolveMovement(position, dx, dz, CHARACTER_RADIUS, currentColliders);
+      let x = position.x + allowed.dx;
+      let z = position.z + allowed.dz;
+      let blockedBy = '';
+      for (const vehicle of currentVehicles) {
+        const pushed = vehicle.pushOutCircle(x, z, CHARACTER_RADIUS, position.y);
+        if (pushed) {
+          x = pushed.x;
+          z = pushed.z;
+          blockedBy = vehicle.name;
+        }
+      }
+      if (window.__collisionDebug && blockedBy !== lastVehicleBlock && blockedBy) {
+        const vehicle = currentVehicles.find((candidate) => candidate.name === blockedBy);
+        console.log(`[collision] vehicle "${blockedBy}" blocks at (${x.toFixed(2)}, ${z.toFixed(2)}): feetY=${position.y.toFixed(3)}, the vehicle spans ${vehicle.y.toFixed(3)} to ${(vehicle.y + vehicle.height).toFixed(3)}`);
+      }
+      lastVehicleBlock = blockedBy;
+      return { dx: x - position.x, dz: z - position.z };
+    };
+    // What besides the colliders stops a driven vehicle: the other vehicles and the water of the pool.
+    const vehicleObstacles = {
+      get vehicles() { return currentVehicles; },
+      get water() { return currentWater; },
+    };
+
+    const exitSpot = new THREE.Vector3();
+    const boardVehicle = (vehicle) => {
+      if (!character.enterVehicle(vehicle.seatPose(), vehicle.door)) return;
+      vehicle.driven = true;
+      drivenVehicle = vehicle;
+      cameraDistanceBeforeDriving = cameraDistance;
+      cameraDistance = Math.max(cameraDistance, DRIVING_CAMERA_DISTANCE);
+    };
+    const leaveVehicle = () => {
+      const vehicle = drivenVehicle;
+      vehicle.entryPoint(exitSpot);
+      const clear = findNearestClearPoint(exitSpot.x, exitSpot.z, CHARACTER_RADIUS, currentColliders);
+      if (!character.exitVehicle(clear.x, clear.z, vehicle.door)) return;
+      vehicle.driven = false;
+      drivenVehicle = null;
+      leavingVehicle = vehicle;
+      if (cameraDistanceBeforeDriving !== null) cameraDistance = cameraDistanceBeforeDriving;
+      cameraDistanceBeforeDriving = null;
+    };
+
+    // Getting in: the character first walks to a spot behind the door's rear
+    // edge, where the opening door cannot touch her, waits there while the
+    // door opens, then walks along the car to where the entering clip starts
+    // and gets in. Pressing a movement key after a moment cancels it.
+    const APPROACH_ARRIVE_DISTANCE = 0.15;
+    const APPROACH_PHASE_TIMEOUT_MS = 4000;
+    const APPROACH_CANCEL_GRACE_MS = 250;
+    const DOOR_OPEN_MARGIN_MS = 150;
+    const walkKeys = {
+      forward: true, back: false, left: false, right: false, brake: false,
+      run: false, zoomIn: false, zoomOut: false,
+    };
+    const standStillKeys = {
+      forward: false, back: false, left: false, right: false, brake: false,
+      run: false, zoomIn: false, zoomOut: false,
+    };
+    const setApproachPhase = (phase) => {
+      approach.phase = phase;
+      approach.phaseStartedAt = performance.now();
+    };
+    const startApproach = (vehicle) => {
+      const points = character.vehicleApproachPoints(vehicle.seatPose());
+      if (!points) {
+        boardVehicle(vehicle);
+        return;
+      }
+      approach = { vehicle, points, phase: 'rear', phaseStartedAt: performance.now() };
+    };
+
+    // Load the city before the render loop starts, so there are colliders and
+    // ground under the character from the first frame.
+    let spawnPoints = [];
+    ({ colliders: currentColliders, ground: currentGround, seats: currentSeats, vehicles: currentVehicles, doors: currentDoors, spawns: spawnPoints, roots: currentRoots, water: currentWater, ladders: currentLadders } = await updateZones(scene, ZONES, { x: 0, z: 0 }));
+    character.setWaterZones(currentWater);
+
+    // Where the character stands when that can be saved: on the ground, not swimming, climbing, jumping or in a
+    // posture; null otherwise.
+    const standingSpot = () => {
+      if (character.posture !== 'standing' || character.swimming || character.onLadder || character.steppingAway || approach) return null;
+      const position = character.head.armature.position;
+      const feetY = character.feetY;
+      const ground = currentGround.heightAt(position.x, position.z, feetY + 0.4);
+      if (ground === null || Math.abs(ground - feetY) > 0.15) return null;
+      if (isPositionBlocked(position.x, position.z, CHARACTER_RADIUS, currentColliders, feetY)) return null;
+      return { x: position.x, y: ground, z: position.z, facing: character.facing };
+    };
+    // Where a character who drives a vehicle is saved: standing beside it, facing the way it points.
+    const exitSpotFor = (vehicle) => {
+      const spot = vehicle.entryPoint(new THREE.Vector3());
+      const clear = findNearestClearPoint(spot.x, spot.z, CHARACTER_RADIUS, currentColliders, { feetY: vehicle.y });
+      const ground = currentGround.heightAt(clear.x, clear.z, vehicle.y + 1);
+      return { x: clear.x, y: ground !== null ? ground : vehicle.y, z: clear.z, facing: vehicle.yaw };
+    };
+    // App mode: the world is put back as the saved game left it (see game_state.js); savedSpot is where the
+    // character stood, or null in a new game.
+    let savedSpot = null;
+    if (APP_MODE) {
+      gameState = createGameState({
+        profileId: APP_PARAMS.get('profile_id'),
+        slotId: APP_PARAMS.get('slot_id'),
+        slot: savedSlot,
+        getDoors: () => currentDoors,
+        getVehicles: () => currentVehicles,
+        getDrivenVehicle: () => drivenVehicle,
+        standingSpot,
+        exitSpotFor,
+        // A vehicle's footprint is a few circles along its length (vehicle.js); tall obstacles of the current house block it.
+        isVehicleSpotFree: (vehicle, pose) => vehicle.footprintOffsets.every((offset) => !isPositionBlocked(
+          pose.x + Math.sin(pose.yaw) * offset, pose.z + Math.cos(pose.yaw) * offset, vehicle.footprintRadius, currentColliders,
+        )),
+      });
+      savedSpot = gameState.restore();
+    }
+    loadProgress('prepare', 0.3, t('loading.prepare'));
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
+    // The character starts at the city's first spawn point, facing the building
+    // the spawn point names, standing on the floor found just under it. With no
+    // spawn point it starts at the city's origin.
+    const SPAWN_FLOOR_SEARCH = 1; // meters above the spawn point where the floor search starts
+    const spawnPos = character.head.armature.position;
+    const spawnPoint = spawnPoints[0] || null;
+    if (savedSpot) {
+      // Continue: the character stands where it stood when the game was saved.
+      const floor = currentGround.heightAt(savedSpot.x, savedSpot.z, savedSpot.y + SPAWN_FLOOR_SEARCH);
+      character.placeAt(savedSpot.x, floor !== null ? floor : savedSpot.y, savedSpot.z);
+      character.setFacing(savedSpot.facing);
+      lookRig.rotation.y = savedSpot.facing;
+    } else if (spawnPoint) {
+      const spawnX = spawnPoint.position.x;
+      const spawnZ = spawnPoint.position.z;
+      const floor = currentGround.heightAt(spawnX, spawnZ, spawnPoint.position.y + SPAWN_FLOOR_SEARCH);
+      character.placeAt(spawnX, floor !== null ? floor : spawnPoint.position.y, spawnZ);
+      if (spawnPoint.lookAt) {
+        character.faceToward(spawnPoint.lookAt.x, spawnPoint.lookAt.z);
+        lookRig.rotation.y = Math.atan2(spawnPoint.lookAt.x - spawnX, spawnPoint.lookAt.z - spawnZ);
+      }
+    } else {
+      console.warn('[scene] the city has no spawn point (an object whose name starts with ROOMS.city.spawnPrefix); starting at the city origin.');
+      const level = currentGround.heightAt(CITY_ORIGIN.x, CITY_ORIGIN.z);
+      if (level !== null) character.placeAt(CITY_ORIGIN.x, level, CITY_ORIGIN.z);
+    }
+
+    // A spawn point can coincide with an obstacle; search outward for the
+    // nearest clear spot instead of starting inside it.
+    const clear = findNearestClearPoint(spawnPos.x, spawnPos.z, CHARACTER_RADIUS, currentColliders, savedSpot ? { feetY: character.feetY } : {});
+    if (clear.x !== spawnPos.x || clear.z !== spawnPos.z) {
+      console.log(`Spawn point was inside a collider - nudged from (${spawnPos.x.toFixed(2)}, ${spawnPos.z.toFixed(2)}) to (${clear.x.toFixed(2)}, ${clear.z.toFixed(2)}).`);
+      spawnPos.x = clear.x;
+      spawnPos.z = clear.z;
+    }
+
+    // Draw the whole city once with frustum culling off, while the loading
+    // screen is still up: every texture and shader is uploaded to the GPU now,
+    // not the first time the camera turns toward objects that were not yet
+    // in view.
+    const culled = [];
+    scene.traverse((object) => {
+      if (object.frustumCulled) {
+        object.frustumCulled = false;
+        culled.push(object);
+      }
+    });
+    renderer.compile(scene, camera);
+    renderer.render(scene, camera);
+    for (const object of culled) object.frustumCulled = true;
+    loadProgress('prepare', 1, t('loading.almost_ready'));
+
+    characterSelectEl.classList.add('hidden');
+    if (!APP_MODE) blocker.classList.remove('hidden');
+
+    // Placement mode is a developer tool: it is loaded only outside app mode, and the game runs without it when
+    // its files are not there.
+    let placementTool = { active: false, drawerWidth: 0, toggle() {}, handleKeyDown: () => false, handleKeyUp() {}, update() {} };
+    if (!APP_MODE) {
+      try {
+        const { createPlacement } = await import('/game_test/placement.js');
+        placementTool = createPlacement({
+          scene, camera, renderer,
+          getPlayerPosition: () => character.head.armature.position,
+          getGround: () => currentGround,
+          getDoors: () => currentDoors,
+          getVehicles: () => currentVehicles,
+        });
+      } catch (error) {
+        console.warn('[scene] placement mode is not available:', error);
+      }
+    }
+    window.__placement = placementTool;
+
+    // Real mirrors (see mirror.js): the reflection is drawn with the head parts shown, which the first-person view hides.
+    const mirrorFocus = new THREE.Vector3();
+    const mirrors = createMirrors({
+      renderer, scene,
+      getFocus: () => {
+        mirrorFocus.copy(character.head.armature.position);
+        mirrorFocus.y += 1.5;
+        return mirrorFocus;
+      },
+      getExtraRoots: () => [character.head.armature],
+      beforeReflection: () => showHeadParts(character.head.armature, true),
+      afterReflection: () => showHeadParts(character.head.armature, !armSolution.firstPerson),
+    });
+
+    // The pointer button shows the pointer and the pick button picks what it is over; E then uses it (see picking.js
+    // and the Mouse group of controls.js).
+    const itemNames = await loadItemNames(ITEM_NAMES_URL);
+    zoomBlockers = () => itemObjects(currentRoots, itemNames);
+    const picker = createPicker({
+      renderer, camera,
+      actionsFor: (code) => keyMap.actionsFor(code),
+      isActive: () => pointerControls.isLocked && !window.__placement.active && !(tutor && tutor.locked),
+      getRoots: () => [...currentRoots, ...currentVehicles.map((vehicle) => vehicle.rig)],
+      describe: (mesh) => resolveTarget(mesh, { roots: currentRoots, doors: currentDoors, vehicles: currentVehicles, seats: currentSeats, ladders: currentLadders, itemNames }),
+    });
+    window.__picker = picker;
+
+    // The tutor of the saved game: the player talks to it and asks it about the picked object (see tutor.js).
+    if (APP_MODE) {
+      try {
+        const profileId = APP_PARAMS.get('profile_id');
+        const profileResponse = await fetch(`/api/profiles/${encodeURIComponent(profileId)}`);
+        const profile = profileResponse.ok ? await profileResponse.json() : {};
+        tutor = await createTutor({
+          profileId,
+          profileName: profile.name || '',
+          tutorName: await fetchTutorName(savedSlot.voice_name),
+          conversationId: savedSlot.conversation_id,
+          slotId: APP_PARAMS.get('slot_id'),
+          micDeviceId: profile.mic_device_id || null,
+          character,
+          camera,
+          picker,
+          keyLabel: (id) => keyMap.label(id, 0),
+          debug: APP_PARAMS.has('debug'),
+        });
+      } catch (error) {
+        console.error('[scene] the tutor could not be set up', error);
+      }
+    }
+
+    ENV_EXCLUDE_PREFIXES.forEach(excludeFromEnvironment);
+
+    // How often (ms) to re-check zone distances - not every frame, since
+    // updateZones can kick off a GLB load. Checking twice a second is
+    // frequent enough to feel responsive while walking, without adding
+    // per-frame overhead to the render loop itself.
+    const ZONE_CHECK_INTERVAL_MS = 500;
+    let msSinceZoneCheck = 0;
+    let zoneCheckInFlight = false;
+
+    let lastTime = performance.now();
+    // Of the seats a piece of furniture offers (the sides of a bed), the one nearest to the character.
+    const nearestSeat = (group, p) => group.reduce((best, s) => (
+      Math.hypot(s.centre.x - p.x, s.centre.z - p.z) < Math.hypot(best.centre.x - p.x, best.centre.z - p.z) ? s : best
+    ));
+
+    renderer.setAnimationLoop(() => {
+      const now = performance.now();
+      const dtMs = now - lastTime;
+      const dt = Math.min(0.1, dtMs / 1000);
+      lastTime = now;
+      if (gameState) gameState.tick(dtMs);
+
+      const playerPos = character.head.armature.position;
+      const standing = character.posture === 'standing' && !character.onLadder;
+      const canGetOut = drivenVehicle !== null && character.posture === 'driving' && Math.abs(drivenVehicle.speed) < EXIT_MAX_SPEED;
+      // What E does is decided by the picked object (the pointer pick), never by what happens to be
+      // nearby. The prompt names the action once the character is close enough to do it.
+      const picked = standing && !canGetOut ? picker.target : null;
+      let seat = null;
+      let furnitureSeat = null;
+      let boardable = null;
+      let door = null;
+      let ladder = null;
+      let prompt = canGetOut ? { id: 'hud.prompt.get_out' } : null;
+      if (picked && picked.kind === 'vehicle') {
+        boardable = findVehicleFor([picked.vehicle], playerPos.x, playerPos.z);
+        prompt = boardable ? picked.vehicle.prompts.board : picked.vehicle.prompts.far;
+      } else if (picked && picked.kind === 'door') {
+        const reachable = canReachDoor(picked.door, playerPos.x, character.feetY, playerPos.z, (fromX, fromZ, toX, toZ) => isLineClear(fromX, fromZ, toX, toZ, character.feetY, currentColliders));
+        door = reachable ? picked.door : null;
+        prompt = door ? door.prompt(playerPos.x, playerPos.z) : { id: 'hud.prompt.door_far' };
+      } else if (picked && picked.kind === 'seat') {
+        if (picked.seat.furniture) {
+          const target = nearestSeat(picked.seat.group || [picked.seat], playerPos);
+          furnitureSeat = chairs.canReach(target, playerPos.x, character.feetY, playerPos.z) ? target : null;
+          prompt = furnitureSeat ? { id: 'hud.prompt.sit' } : { id: 'hud.prompt.sit_far' };
+        } else {
+          seat = findSeatFor([picked.seat], playerPos.x, playerPos.z);
+          prompt = seat ? { id: 'hud.prompt.sit' } : { id: 'hud.prompt.bench_far' };
+        }
+      }
+      if (picked && picked.kind === 'ladder') {
+        const use = character.ladderUse(picked.ladder);
+        ladder = use.ok ? picked.ladder : null;
+        prompt = use.prompt;
+      }
+      // A ladder within reach offers itself without being picked, unless something the pointer picked has the prompt.
+      if (!prompt && standing) {
+        for (const candidate of currentLadders) {
+          const use = character.ladderUse(candidate);
+          if (use.ok) {
+            ladder = candidate;
+            prompt = use.prompt;
+            break;
+          }
+        }
+      }
+      if (chairs.seated) prompt = { id: 'hud.prompt.stand_up' };
+      const climbOutReady = character.swimming && !prompt && character.canClimbOut();
+      if (climbOutReady) prompt = { id: 'hud.prompt.climb_out' };
+      if (doorNote && picked && (picked.kind === 'door' || picked.kind === 'seat') && performance.now() < doorNote.until) prompt = { id: doorNote.id };
+      if (prompt) interactPrompt.textContent = t(prompt.id, { key: keyMap.label('interact', 0), ...prompt.params });
+      interactPrompt.classList.toggle('hidden', !prompt);
+      if (actionRequests.interact) {
+        if (chairs.seated) chairs.leave();
+        else if (canGetOut) leaveVehicle();
+        else if (climbOutReady) character.climbOut();
+        else if (ladder) {
+          if (character.useLadder(ladder)) picker.clear();
+        }
+        else if (boardable && !approach) {
+          startApproach(boardable);
+          picker.clear();
+        } else if (door && !character.steppingAway) {
+          // A door or drawer that would sweep through the character: they first step out of its way.
+          if (door.isClear(playerPos.x, playerPos.z)) {
+            if (window.__doorDebug) console.log(`[door] ${door.name}: the character is already out of its way`);
+            if (door.toggle(playerPos.x, playerPos.z)) {
+              picker.clear();
+              activeDoor = door;
+            }
+          } else {
+            const away = door.awayDirection(playerPos.x, playerPos.z);
+            startedOnNoGround = currentGround.heightAt(playerPos.x, playerPos.z, character.feetY + 0.4) === null;
+            const spot = findStepAway({
+              x: playerPos.x, z: playerPos.z, away, isClear: door.isClear, isFree: canStandAt, maxDistance: STEP_AWAY_MAX,
+            });
+            if (window.__doorDebug) console.log(`[door] ${door.name}: in its way, standing on ${startedOnNoGround ? 'no ground' : 'ground'}, step spot`, spot);
+            if (spot) {
+              activeDoor = door;
+              doorStepping = character.stepAway(spot.dx, spot.dz, spot.distance + STEP_AWAY_EXTRA, {
+                backward: spot.turn <= STEP_BACKWARD_LIMIT,
+                faceAngle: Math.atan2(-away.x, -away.z),
+                onEnd: (finished) => {
+                  doorStepping = false;
+                  if (finished && door.toggle(playerPos.x, playerPos.z)) picker.clear();
+                },
+              });
+            } else if (door.toggle(playerPos.x, playerPos.z)) {
+              // Nowhere to step to: a closed door opens anyway; an open one cannot close.
+              picker.clear();
+              activeDoor = door;
+            } else {
+              doorNote = { id: 'hud.note.door_no_room', until: performance.now() + 2000 };
+            }
+          }
+        } else if (furnitureSeat) {
+          startedOnNoGround = currentGround.heightAt(playerPos.x, playerPos.z, character.feetY + 0.4) === null;
+          const result = chairs.request(seatAlong(furnitureSeat, playerPos.x, playerPos.z));
+          if (result.ok) picker.clear();
+          else doorNote = { id: result.note, until: performance.now() + 2000 };
+        } else if (seat) {
+          character.sitOn(seat);
+          picker.clear();
+        }
+        actionRequests.interact = false;
+      }
+      if (actionRequests.headlights) {
+        if (drivenVehicle && character.posture === 'driving') drivenVehicle.toggleHeadlights();
+        actionRequests.headlights = false;
+      }
+      if (actionRequests.layDown) {
+        const moving = keys.forward || keys.back || keys.left || keys.right;
+        if (character.posture === 'standing' && !moving && !character.swimming && !character.onLadder) character.layDown();
+        else if (character.posture === 'lying') character.standUp();
+        actionRequests.layDown = false;
+      }
+      if (actionRequests.kneel) {
+        const moving = keys.forward || keys.back || keys.left || keys.right;
+        if (character.posture === 'standing' && !moving && !character.swimming && !character.onLadder && !inputLocked()) character.kneel();
+        else if (character.posture === 'kneeling') character.standUp();
+        actionRequests.kneel = false;
+      }
+      if (actionRequests.jump) {
+        if (!inputLocked()) character.jump(keys);
+        actionRequests.jump = false;
+      }
+      if (actionRequests.unstuck) {
+        if (standing && !approach && !character.swimming && !character.steppingAway && !inputLocked() && chairs.state === 'idle') unstick();
+        actionRequests.unstuck = false;
+      }
+
+      for (const door of currentDoors) door.update(dt, playerPos.x, playerPos.z);
+      for (const vehicle of currentVehicles) {
+        vehicle.update(
+          dt, vehicle === drivenVehicle && character.posture === 'driving' ? keys : null,
+          currentGround.heightAt, currentColliders, playerPos, vehicleObstacles
+        );
+      }
+      if (drivenVehicle) character.driveTo(drivenVehicle.seatPose());
+      let moveYaw = lookRig.rotation.y;
+      let moveKeys = keys;
+      // Once she has stepped out of the car she walks, by herself, to the spot
+      // behind the door's rear edge, and the door closes behind her.
+      if (!approach && leavingVehicle && character.posture === 'standing') {
+        const vehicle = leavingVehicle;
+        leavingVehicle = null;
+        const points = character.vehicleApproachPoints(vehicle.seatPose());
+        if (points) approach = { vehicle, points, phase: 'away', phaseStartedAt: performance.now() };
+      }
+      if (approach) {
+        const inPhase = performance.now() - approach.phaseStartedAt;
+        const pressed = keys.forward || keys.back || keys.left || keys.right;
+        if ((pressed && inPhase > APPROACH_CANCEL_GRACE_MS) || character.posture !== 'standing') {
+          if (approach.phase !== 'rear') approach.vehicle.door.closeWhenClear();
+          approach = null;
+        } else if (approach.phase === 'wait') {
+          moveKeys = standStillKeys;
+          if (inPhase >= approach.vehicle.door.openTime * 1000 + DOOR_OPEN_MARGIN_MS) setApproachPhase('start');
+        } else {
+          const target = approach.phase === 'start' ? approach.points.start : approach.points.rear;
+          const dx = target.x - playerPos.x;
+          const dz = target.z - playerPos.z;
+          if (Math.hypot(dx, dz) < APPROACH_ARRIVE_DISTANCE || inPhase > APPROACH_PHASE_TIMEOUT_MS) {
+            if (approach.phase === 'rear') {
+              character.faceToward(approach.points.start.x, approach.points.start.z);
+              approach.vehicle.door.open();
+              setApproachPhase('wait');
+              moveKeys = standStillKeys;
+            } else if (approach.phase === 'away') {
+              approach = null;
+            } else {
+              const vehicle = approach.vehicle;
+              approach = null;
+              boardVehicle(vehicle);
+            }
+          } else {
+            moveYaw = Math.atan2(dx, dz);
+            moveKeys = walkKeys;
+          }
+        }
+      }
+      chairs.update(dt, keys);
+      if (inputLocked()) moveKeys = standStillKeys;
+      if (tutor && tutor.locked) moveKeys = standStillKeys;
+      character.update(dt, dtMs, moveYaw, moveKeys, collide, currentGround.heightAt);
+      if (window.__showColliders) {
+        let colliderState = '';
+        for (const collider of currentColliders) colliderState += collider.disabled ? '1' : '0';
+        const unchanged = colliderOutlinesFor !== null &&
+          colliderOutlinesState === colliderState &&
+          colliderOutlinesFor.length === currentColliders.length &&
+          colliderOutlinesFor[0] === currentColliders[0] &&
+          colliderOutlinesFor[colliderOutlinesFor.length - 1] === currentColliders[currentColliders.length - 1];
+        if (!unchanged) {
+          if (colliderOutlines) {
+            scene.remove(colliderOutlines);
+            colliderOutlines.geometry.dispose();
+          }
+          colliderOutlines = createColliderOutlines(currentColliders);
+          colliderOutlinesFor = currentColliders;
+          colliderOutlinesState = colliderState;
+          scene.add(colliderOutlines);
+        }
+      } else if (colliderOutlines) {
+        scene.remove(colliderOutlines);
+        colliderOutlines.geometry.dispose();
+        colliderOutlines = null;
+        colliderOutlinesFor = null;
+      }
+      updateZoom(dt);
+      if (drivenVehicle && character.posture === 'driving') {
+        if (drivenVehicle.speed < -REVERSE_VIEW_SPEED) reverseView = true;
+        else if (drivenVehicle.speed > REVERSE_VIEW_SPEED) reverseView = false;
+        const followDelay = reverseView ? REVERSE_FOLLOW_DELAY_MS : CAMERA_FOLLOW_DELAY_MS;
+        if (performance.now() - lastMouseMove > followDelay) {
+          const heading = drivenVehicle.yaw + (reverseView ? Math.PI : 0);
+          const turn = Math.atan2(
+            Math.sin(heading - lookRig.rotation.y),
+            Math.cos(heading - lookRig.rotation.y)
+          );
+          lookRig.rotation.y += turn * (1 - Math.exp(-(reverseView ? REVERSE_FOLLOW_RATE : CAMERA_FOLLOW_RATE) * dt));
+        }
+      } else {
+        reverseView = false;
+      }
+      updateCamera(character.head.armature, currentColliders, currentGround.heightAt, dt, character.posture !== 'standing', character.posture !== 'driving');
+      // In the view from above, when the camera sits past a ceiling or a wall, the objects between it and
+      // the character (a roof, a TV on a wall) are hidden (see camera_blockers.js).
+      cameraBlockers.update({
+        roots: currentRoots,
+        camera: camera.position,
+        target: smoothedTarget,
+        active: viewMode === 'above' && armSolution.pushed,
+        dt,
+      });
+      window.__placement.update(dt);
+      if (tutor) tutor.update(Boolean(keys.talk), !tutor.locked && Boolean(keys.forward || keys.back || keys.left || keys.right));
+      picker.update(dt);
+
+      // Fired off without awaiting - a slow zone load must not freeze
+      // rendering. `zoneCheckInFlight` skips starting a second check
+      // while one is still resolving, rather than letting them pile up.
+      msSinceZoneCheck += dtMs;
+      if (msSinceZoneCheck >= ZONE_CHECK_INTERVAL_MS && !zoneCheckInFlight) {
+        msSinceZoneCheck = 0;
+        zoneCheckInFlight = true;
+        const zonePlayerPos = character.head.armature.position;
+        updateZones(scene, ZONES, { x: zonePlayerPos.x, z: zonePlayerPos.z })
+          .then(({ colliders, ground, seats, vehicles, doors, roots, water, ladders }) => { currentColliders = colliders; currentGround = ground; currentSeats = seats; currentVehicles = vehicles; currentDoors = doors; currentRoots = roots; character.setWaterZones(water); currentLadders = ladders; })
+          .finally(() => { zoneCheckInFlight = false; });
+      }
+
+      mirrors.update(camera, currentRoots);
+      renderer.render(scene, camera);
+    });
+
+    if (loadingScreen) await finishLoading();
+  });
+
+  // App mode: the avatar of the saved game starts at once behind the loading screen. When loading is done the
+  // screen fades out and the game is shown; a click on the game captures the mouse (the browser only allows
+  // that from a click), and ESC releases it and opens the menu.
+  let loadingScreen = null;
+  let pauseMenu = null;
+  let mouseHint = null;
+  let gameReady = false;
+  if (APP_MODE) {
+    characterSelectEl.classList.add('hidden');
+    // The settings screen over the game; key changes that are saved apply at once.
+    const settingsOverlay = document.createElement('div');
+    settingsOverlay.style.cssText = 'position:fixed;inset:0;z-index:40;overflow-y:auto;padding:28px 16px;background:rgba(15,19,28,0.96)';
+    settingsOverlay.hidden = true;
+    document.body.appendChild(settingsOverlay);
+    const openSettings = () => {
+      settingsOverlay.hidden = false;
+      mountSettings(settingsOverlay, {
+        onClose: () => {
+          settingsOverlay.hidden = true;
+          settingsOverlay.replaceChildren();
+        },
+        onSaved: (settings) => {
+          keyMap = createKeyMap(settings.controls);
+          renderHelp();
+          graphics.preset = settings.graphics.preset;
+          graphics.detected = settings.graphics.detected;
+          applyGraphics(effectivePreset(graphics, 'medium'));
+        },
+      });
+    };
+    // A first attempt to leave that could not save warns instead; asking again leaves without saving.
+    let leaveWarned = false;
+    // How long leaving waits before the menu says that the app is slow to answer.
+    const LEAVE_SLOW_MS = 6000;
+    pauseMenu = createPauseMenu({
+      onResume: () => pointerControls.lock(),
+      onSettings: openSettings,
+      onSave: () => gameState.save(),
+      onQuit: async () => {
+        const saved = await gameState.flush();
+        if (!saved && !leaveWarned) {
+          leaveWarned = true;
+          pauseMenu.setNote(t('pause.quit_unsaved', { button: t('pause.quit_home') }));
+          return;
+        }
+        pauseMenu.setNote(t('pause.leaving'));
+        setTimeout(() => pauseMenu.setNote(t('pause.leaving_slow')), LEAVE_SLOW_MS);
+        window.location.href = '/landing';
+      },
+    });
+    mouseHint = createMouseHint(t('pause.mouse_hint'));
+    const key = (id) => keyMap.label(id, 0);
+    loadingScreen = createLoadingScreen({
+      screenshotUrl: '/game_test/loading_screenshot.jpg',
+      tips: [
+        t('loading.tip_door', { key: key('interact') }),
+        t('loading.tip_run', { key: key('run') }),
+        t('loading.tip_view', { key: key('viewCycle') }),
+        t('loading.tip_car', { key: key('interact'), brake: key('brake') }),
+        t('loading.tip_speak'),
+        t('loading.tip_daily'),
+        t('loading.tip_objects'),
+        t('loading.tip_mistakes'),
+        t('loading.tip_context'),
+        t('loading.tip_repeat'),
+      ],
+    });
+    loadProgress = (step, fraction, label) => loadingScreen.setStep(step, fraction, label);
+    window.addEventListener('unhandledrejection', (event) => {
+      if (gameReady) return;
+      console.error(event.reason);
+      loadingScreen.fail(t('loading.error_generic'));
+    });
+    (async () => {
+      try {
+        loadProgress('avatar', 0.05, t('loading.avatar'));
+        const profileId = APP_PARAMS.get('profile_id');
+        const slotId = APP_PARAMS.get('slot_id');
+        const res = await fetch(`/api/profiles/${encodeURIComponent(profileId)}/game-saves/${encodeURIComponent(slotId)}`);
+        if (!res.ok) throw new Error(t('loading.error_save_not_found'));
+        const slot = await res.json();
+        savedSlot = slot;
+        avatarSelectEl.replaceChildren(new Option(slot.voice_name, slot.voice_name));
+        avatarSelectEl.value = slot.voice_name;
+        startBtn.disabled = false;
+        startBtn.click();
+      } catch (error) {
+        console.error(error);
+        loadingScreen.fail(error.message || t('loading.error_failed'));
+      }
+    })();
+  }
+
+  // Runs when the world is ready and rendering. On the first game with Auto graphics the loading screen stays up
+  // while the frame rate is measured preset by preset (graphics.js); then the game is shown.
+  async function finishLoading() {
+    if (graphics.preset === 'auto' && !graphics.detected) {
+      loadingScreen.setStep('prepare', 1, t('loading.graphics_check'));
+      try {
+        const detected = await detectPreset({ applyPreset: (key) => applyGraphics(key) });
+        if (detected) {
+          graphics.detected = detected;
+          fetch('/api/game-settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ graphics }),
+          }).catch((error) => console.error(error));
+          loadingScreen.setStep('prepare', 1, t('loading.graphics_set', { preset: t(`graphics.${detected}`) }));
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+      } catch (error) {
+        console.error(error);
+      }
+      applyGraphics(effectivePreset(graphics, 'medium'));
+    }
+    loadingScreen.finish(() => {
+      gameReady = true;
+      mouseHint.show();
+      gameState.start();
+    });
+  }
+</script>
+
+</body>
+</html>

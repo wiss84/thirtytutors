@@ -42,6 +42,7 @@ async function selectConversation(id) {
   currentConversationId = id;
   currentVoiceName = (conv.config || {}).voice_name || 'Kore';
   currentVoiceAlias = conv.tutor_name || currentVoiceName;
+  aiNotice.textContent = t('tutor.ai_notice', { name: currentVoiceAlias });
   renderConversationTranscript(conv.turns || []);
 
   if (ws) {

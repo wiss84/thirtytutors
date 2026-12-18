@@ -234,7 +234,8 @@ async def get_update_status(force: bool = False):
     app_info = await asyncio.to_thread(updater.check_app_update)
     assets_info = updater.check_assets_update()  # local file comparison only, no network - fine directly on the event loop
     marketing_info = updater.check_marketing_assets_update()  # same - local only
-    data = {"app": app_info, "assets": assets_info, "marketing": marketing_info}
+    game_info = updater.check_game_assets_update()  # same - local only
+    data = {"app": app_info, "assets": assets_info, "marketing": marketing_info, "game": game_info}
     _update_status_cache["ts"] = now
     _update_status_cache["data"] = data
     return data
@@ -281,6 +282,19 @@ async def update_marketing_assets_endpoint():
     """
     try:
         await asyncio.to_thread(updater.download_and_extract_marketing_assets, True, None)
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
+    _update_status_cache["data"] = None
+    return {"success": True}
+
+
+@router.post("/api/update-game-assets")
+async def update_game_assets_endpoint():
+    """Downloads the game world's house and animation clips. StaticFiles
+    (see main.py) serves them straight off disk, so no relaunch is needed.
+    """
+    try:
+        await asyncio.to_thread(updater.download_and_extract_game_assets, True, None)
     except RuntimeError as e:
         raise HTTPException(500, str(e))
     _update_status_cache["data"] = None

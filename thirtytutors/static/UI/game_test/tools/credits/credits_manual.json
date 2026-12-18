@@ -1,0 +1,32 @@
+{
+  "samsung_fridge": {
+    "title": "Samsung Fridge",
+    "author": "creativa-studio",
+    "author_url": "https://www.cgtrader.com/designers/creativa-studio",
+    "source": "https://www.cgtrader.com/designers/creativa-studio",
+    "license": "Free model on CGTrader, no license named",
+    "license_url": "",
+    "category": "Appliances",
+    "note": "The download page names no license; the author asks for credit with a link to his CGTrader profile."
+  },
+  "basket_with_bread": {
+    "title": "Basket with bread",
+    "author": "Francesco Coldesina",
+    "author_url": "",
+    "source": "https://www.fab.com/listings/f72889bb-a472-4bdf-af64-0963ffe17471",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "category": "Kitchenware",
+    "note": ""
+  },
+  "cozy_study_starter": {
+    "title": "Cozy Study Starter 1.0",
+    "author": "Midnight Misfit Studio",
+    "author_url": "",
+    "source": "",
+    "license": "Custom license of the studio (no credit required, raw files must not be redistributed)",
+    "license_url": "",
+    "category": "Furniture",
+    "note": "A credit to Midnight Misfit Studio is appreciated by the author."
+  }
+}

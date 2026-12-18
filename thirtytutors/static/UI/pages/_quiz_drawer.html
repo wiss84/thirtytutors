@@ -12,13 +12,13 @@
   <div id="quizDrawerHeader">
     <div class="quiz-progress-row">
       <div class="quiz-progress-left">
-        <button id="quizBackBtn" class="quiz-skip-btn" type="button" style="display: none;">&lsaquo; Back</button>
+        <button id="quizBackBtn" class="quiz-skip-btn" type="button" style="display: none;"><span class="mirror-rtl" aria-hidden="true">&lsaquo;</span> {{ t('common.back') }}</button>
         <span id="quizProgressLabel" class="quiz-progress-label"></span>
       </div>
       <!-- Always visible (not just for resumed quizzes) - a fresh quiz
            can hit a malformed slide with no other way out. See
            quizDrawer.js's openQuizDrawer. -->
-      <button id="quizSkipBtn" class="quiz-skip-btn" type="button">Skip this quiz</button>
+      <button id="quizSkipBtn" class="quiz-skip-btn" type="button">{{ t('quiz.skip') }}</button>
     </div>
     <div class="quiz-progress-track">
       <div id="quizProgressFill" class="quiz-progress-fill" style="width: 0%;"></div>
@@ -31,7 +31,7 @@
   </div>
 
   <div id="quizDrawerFooter">
-    <button id="quizNextBtn" class="primary-btn" type="button" disabled>Next</button>
+    <button id="quizNextBtn" class="primary-btn" type="button" disabled>{{ t('common.next') }}</button>
   </div>
 
   <!-- Screen-reader-only feedback for correct/incorrect answers - the

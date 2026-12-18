@@ -4,7 +4,7 @@
 <span class="app-name-text">ThirtyTutors</span>
 {% endblock %}
 
-{% block title %}What's new - ThirtyTutors AI{% endblock %}
+{% block title %}{{ t('whats_new.page_title') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="/UI/styles/whats_new.css?v=1" />
@@ -14,7 +14,7 @@
 <div id="whatsNewWrap">
   <div id="whatsNewCard">
     <div id="whatsNewHeader">
-      <h1 id="whatsNewTitle">What's new</h1>
+      <h1 id="whatsNewTitle">{{ t('whats_new.title') }}</h1>
       {% if versions|length > 1 %}
       <select id="whatsNewVersionSelect">
         {% for v in versions %}
@@ -26,10 +26,10 @@
     {% if release_html %}
     <div id="whatsNewBody">{{ release_html | safe }}</div>
     {% else %}
-    <p id="whatsNewEmpty">No release notes found for v{{ shown_version }}.</p>
+    <p id="whatsNewEmpty">{{ t('whats_new.empty', version=shown_version) }}</p>
     {% endif %}
     <div id="whatsNewFooter">
-      <button id="whatsNewCloseBtn" class="secondary-btn" type="button">Close</button>
+      <button id="whatsNewCloseBtn" class="secondary-btn" type="button">{{ t('common.close') }}</button>
     </div>
   </div>
 </div>

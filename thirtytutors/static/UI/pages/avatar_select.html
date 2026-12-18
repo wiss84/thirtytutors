@@ -1,69 +1,69 @@
 {% extends "index.html" %}
 
-{% block title %}Choose your tutor - ThirtyTutors AI{% endblock %}
+{% block title %}{{ t('avatar_select.page_title') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="/UI/styles/sidebar.css?v=1" />
 <link rel="stylesheet" href="/UI/styles/modals.css?v=1" />
-<link rel="stylesheet" href="/UI/styles/avatar_select.css?v=2" />
+<link rel="stylesheet" href="/UI/styles/avatar_select.css?v=3" />
 {% endblock %}
 
 {% block content %}
 <div id="avatarSelectApp">
   <div id="avatarColumns">
     <div class="tutor-column">
-      <h2 class="tutor-column-title">Female Tutors</h2>
+      <h2 class="tutor-column-title">{{ t('avatar_select.female_tutors') }}</h2>
       <div class="tutor-grid" id="femaleGrid"></div>
     </div>
 
     <div class="tutor-center">
-      <h2 class="tutor-center-title">Choose Your Tutor Avatar</h2>
-      <p class="tutor-center-subtitle">Click a face to preview them live, right here.</p>
-      <button id="watchAvatarSelectTutorialBtn" class="pill-btn avatar-select-tutorial-btn" type="button">▶ Watch a quick tutorial on starting a session</button>
+      <h2 class="tutor-center-title">{{ t('avatar_select.title') }}</h2>
+      <p class="tutor-center-subtitle">{{ t('avatar_select.subtitle') }}</p>
+      <button id="watchAvatarSelectTutorialBtn" class="pill-btn avatar-select-tutorial-btn" type="button">▶ {{ t('avatar_select.tutorial_btn') }}</button>
       <div id="avatarPreviewFrame">
         <div id="avatarPreview"></div>
       </div>
-      <p id="avatarPreviewHint">Pick a tutor to preview them here.</p>
+      <p id="avatarPreviewHint">{{ t('avatar_select.preview_hint') }}</p>
       <div id="avatarVoiceMeta"></div>
 
       <div class="tutor-center-field">
-        <label class="field-label" for="targetLanguageInput">Language you want to learn</label>
-        <input id="targetLanguageInput" type="text" class="text-input" placeholder="e.g. Spanish, Polish, Japanese..." autocomplete="off" />
+        <label class="field-label" for="targetLanguageInput">{{ t('avatar_select.language_label') }}</label>
+        <input id="targetLanguageInput" type="text" class="text-input" placeholder="{{ t('avatar_select.language_placeholder') }}" autocomplete="off" />
       </div>
 
       <div class="tutor-center-field">
-        <label class="field-label" for="scenarioSelect">Type of conversation</label>
+        <label class="field-label" for="scenarioSelect">{{ t('avatar_select.scenario_label') }}</label>
         <select id="scenarioSelect" class="text-input"></select>
         <p id="scenarioDescription" class="field-hint"></p>
       </div>
 
-      <div class="tutor-center-field">
-        <label class="field-label">Difficulty</label>
+      <div class="tutor-center-field fit-content">
+        <label class="field-label">{{ t('difficulty.label') }}</label>
         <div id="difficultyToggle" class="difficulty-toggle">
-          <button type="button" class="difficulty-option" data-difficulty="beginner">Beginner</button>
-          <button type="button" class="difficulty-option" data-difficulty="intermediate">Intermediate</button>
-          <button type="button" class="difficulty-option" data-difficulty="advanced">Advanced</button>
+          <button type="button" class="difficulty-option" data-difficulty="beginner">{{ t('difficulty.beginner') }}</button>
+          <button type="button" class="difficulty-option" data-difficulty="intermediate">{{ t('difficulty.intermediate') }}</button>
+          <button type="button" class="difficulty-option" data-difficulty="advanced">{{ t('difficulty.advanced') }}</button>
         </div>
       </div>
     </div>
 
     <div class="tutor-column">
-      <h2 class="tutor-column-title">Male Tutors</h2>
+      <h2 class="tutor-column-title">{{ t('avatar_select.male_tutors') }}</h2>
       <div class="tutor-grid" id="maleGrid"></div>
     </div>
   </div>
 
   <div id="avatarSelectNav">
-    <button id="avatarBackBtn" class="secondary-btn" type="button">Back</button>
-    <button id="avatarNextBtn" class="primary-btn" type="button" disabled>Start Session</button>
+    <button id="avatarBackBtn" class="secondary-btn" type="button">{{ t('common.back') }}</button>
+    <button id="avatarNextBtn" class="primary-btn" type="button" disabled>{{ t('avatar_select.start_session') }}</button>
   </div>
 </div>
 
 <div id="avatarSelectTutorialOverlay">
   <div id="avatarSelectTutorialModal">
-    <h2>Starting a session walkthrough</h2>
+    <h2>{{ t('avatar_select.tutorial_title') }}</h2>
     <video id="avatarSelectTutorialVideo" src="/Create_new_session_tutorial.mp4" controls playsinline></video>
-    <button id="closeAvatarSelectTutorialBtn" class="pill-btn" type="button" style="width:100%; margin-top:14px;">Close</button>
+    <button id="closeAvatarSelectTutorialBtn" class="pill-btn" type="button" style="width:100%; margin-top:14px;">{{ t('common.close') }}</button>
   </div>
 </div>
 {% endblock %}
@@ -78,5 +78,5 @@
   }
 }
 </script>
-<script type="module" src="/UI/scripts/avatarSelect.js?v=3"></script>
+<script type="module" src="/UI/scripts/avatarSelect.js?v=6"></script>
 {% endblock %}

@@ -19,16 +19,35 @@ const FEMALE_TUTORS = ['Ava', 'Chloe', 'Elena', 'Holly', 'Isla', 'Jade', 'Lana',
 
 function setCtaTarget(btn) {
   const hasProfile = !!localStorage.getItem('tutorProfileId');
-  btn.textContent = hasProfile ? 'Continue learning' : 'Get started';
+  btn.textContent = hasProfile ? t('landing.continue_learning') : t('landing.get_started');
   btn.addEventListener('click', () => {
     window.location.href = hasProfile ? '/' : '/get-started';
   });
 }
 setCtaTarget(heroCtaBtn);
 setCtaTarget(finalCtaBtn);
+
+// "Open Game World" (the game section): the game menu of the active profile when it already has a saved game;
+// otherwise the profiles page, which opens that profile's detail modal (where the game world is started), or lets
+// the user pick a profile when none is active.
+const gameWorldCtaBtn = document.getElementById('gameWorldCtaBtn');
+gameWorldCtaBtn.addEventListener('click', async () => {
+  const profileId = localStorage.getItem('tutorProfileId');
+  if (!profileId) {
+    window.location.href = '/profiles';
+    return;
+  }
+  const id = encodeURIComponent(profileId);
+  let hasGame = false;
+  try {
+    const res = await fetch(`/api/profiles/${id}/game-saves`);
+    hasGame = res.ok && ((await res.json()).saves || []).length > 0;
+  } catch (e) { /* treated as no game */ }
+  window.location.href = hasGame ? `/game-world?profile_id=${id}` : `/profiles?open=${id}`;
+});
 finalCtaHeadline.textContent = localStorage.getItem('tutorProfileId')
-  ? 'Pick up right where you left off.'
-  : 'Ready when you are.';
+  ? t('landing.final_title_returning')
+  : t('landing.final_title');
 
 // --- Tutor card marquee ---
 // Interleaves male/female names (rather than one block of 15 then the

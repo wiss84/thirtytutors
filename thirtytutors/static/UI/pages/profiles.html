@@ -4,20 +4,20 @@
 <span class="app-name-text">ThirtyTutors</span>
 {% endblock %}
 
-{% block title %}Your profiles - ThirtyTutors AI{% endblock %}
+{% block title %}{{ t('profiles.page_title') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="/UI/styles/sidebar.css?v=1" />
 <link rel="stylesheet" href="/UI/styles/conversations.css?v=1" />
 <link rel="stylesheet" href="/UI/styles/modals.css?v=1" />
-<link rel="stylesheet" href="/UI/styles/profiles_page.css?v=1" />
+<link rel="stylesheet" href="/UI/styles/profiles_page.css?v=2" />
 {% endblock %}
 
 {% block content %}
 <div id="profilesWrap">
   <div id="profilesCard">
-    <h1 id="profilesTitle">Who's practicing?</h1>
-    <p id="profilesSubtitle">Pick a profile to continue, or add a new one.</p>
+    <h1 id="profilesTitle">{{ t('profiles.title') }}</h1>
+    <p id="profilesSubtitle">{{ t('profiles.subtitle') }}</p>
     <div id="profileTiles"></div>
   </div>
 </div>
@@ -28,6 +28,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/UI/scripts/profileDetail.js?v=1"></script>
+<script src="/UI/scripts/profileDetail.js?v=3"></script>
 <script src="/UI/scripts/profilesPage.js?v=2"></script>
 {% endblock %}

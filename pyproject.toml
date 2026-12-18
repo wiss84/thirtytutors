@@ -76,6 +76,9 @@ version = { attr = "thirtytutors.constants.APP_VERSION" }
 
 [tool.setuptools.packages.find]
 include = ["thirtytutors*"]
+# static/ holds the web UI and its data files; they ship through package-data below, never as Python modules
+# (without this, a .py file in a developer folder of the game would be packaged as a module).
+exclude = ["thirtytutors.static*"]
 
 [tool.setuptools.package-data]
 # Everything under thirtytutors/static/ (UI/, vendor/, pcm-processor.js, the
@@ -83,6 +86,26 @@ include = ["thirtytutors*"]
 # live here at all (see constants.py's ASSETS_DIR and cli.py) since they're
 # ~300MB and downloaded separately on first run instead.
 thirtytutors = ["static/**/*", "releases/*.md"]
+
+[tool.setuptools.exclude-package-data]
+# The developer files of the 3D game (static/UI/game_test) and the manual-testing sandbox that do not ship with
+# the app. The Microsoft Store build (packaging/windows/ThirtyTutors.spec) reads this same list, and
+# tests/test_game_packaging.py checks that the game files that do ship never need one of these. The models and
+# animations of the game are downloaded separately (see constants.py's GAME_ASSETS_VERSION).
+thirtytutors = [
+    "static/UI/avatar_test/*",
+    "static/UI/game_test/blender_scripts/*",
+    "static/UI/game_test/design_docs/*",
+    "static/UI/game_test/Game_FBX_Animations/*",
+    "static/UI/game_test/legacy/*",
+    "static/UI/game_test/release_assets/*",
+    "static/UI/game_test/rooms_scenes_models/*",
+    "static/UI/game_test/tools/*",
+    "static/UI/game_test/placement*.js",
+    "static/UI/game_test/house_cuts*.js",
+    "static/UI/game_test/house_holes*.js",
+    "static/UI/game_test/house_patches_core.js",
+]
 
 # ---------------------------------------------------------------------------
 # Testing

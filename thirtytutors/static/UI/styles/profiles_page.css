@@ -91,7 +91,7 @@
 .profile-tile-delete {
   position: absolute;
   top: -4px;
-  right: 4px;
+  inset-inline-end: 4px;
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -118,6 +118,17 @@
   border-style: dashed;
   font-size: 2rem;
   font-weight: 400;
+}
+/* The labels of the Add and Import tiles are interface text of any length, so they wrap onto more lines instead of
+   being cut (a profile's own name keeps the single line with an ellipsis). */
+.profile-tile-add .profile-tile-name {
+  max-width: 100%;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 
 /* Sits between the Add-profile and Import-profile tiles (see

@@ -47,7 +47,7 @@ const firstRunProgressFill = document.getElementById('firstRunProgressFill');
 const firstRunStatus = document.getElementById('firstRunStatus');
 const firstRunRetryBtn = document.getElementById('firstRunRetryBtn');
 
-let latestUpdateStatus = null; // {app: {current, latest, update_available}, assets: {current, latest, update_available}, marketing: {current, latest, update_available}}
+let latestUpdateStatus = null; // {app: {current, latest, update_available}, assets: {...}, marketing: {...}, game: {...}} - each group has the same three fields
 let latestWhatsNewStatus = null; // {available, version}
 let latestMilestoneStatus = null; // {new_milestones: [{id, message}, ...]} - profile-scoped, see loadMilestoneStatus
 
@@ -72,18 +72,18 @@ function describeUpdate(status) {
   const appUp = status.app && status.app.update_available;
   const assetsUp = status.assets && status.assets.update_available;
   const marketingUp = status.marketing && status.marketing.update_available;
-  if (!appUp && !assetsUp && !marketingUp) return null;
+  const gameUp = status.game && status.game.update_available;
+  if (!appUp && !assetsUp && !marketingUp && !gameUp) return null;
 
   const parts = [];
-  if (appUp) parts.push(`a new version of ThirtyTutors (v${status.app.current} \u2192 v${status.app.latest})`);
-  if (assetsUp) parts.push('updated avatars/voices/photos');
-  if (marketingUp) parts.push('updated landing-page assets');
+  if (appUp) parts.push(t('update.part_app', { current: status.app.current, latest: status.app.latest }));
+  if (assetsUp) parts.push(t('update.part_assets'));
+  if (marketingUp) parts.push(t('update.part_marketing'));
+  if (gameUp) parts.push(t('update.part_game'));
 
-  const message = parts.length === 1
-    ? `Available: ${parts[0]}.`
-    : `Available: ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.`;
+  const message = t('update.available', { list: i18n.formatList(parts) });
 
-  return { message, actionLabel: 'Update & Relaunch' };
+  return { message, actionLabel: t('settings.update_relaunch') };
 }
 
 // The actual ordered step list to run, built fresh from whatever's
@@ -98,26 +98,34 @@ function buildUpdateSteps(status) {
   const steps = [];
   if (status.app && status.app.update_available) {
     steps.push({
-      label: `Installing version ${status.app.latest}...`,
-      doneLabel: `\u2713 Installed v${status.app.latest}`,
+      label: t('update.step_install_app', { version: status.app.latest }),
+      doneLabel: `\u2713 ${t('update.step_installed_app', { version: status.app.latest })}`,
       pollProgress: false,
       run: () => fetch('/api/update-app', { method: 'POST' }),
     });
   }
   if (status.assets && status.assets.update_available) {
     steps.push({
-      label: 'Downloading avatars/voices/photos...',
-      doneLabel: '\u2713 Avatars/voices/photos updated',
+      label: t('update.step_download_assets'),
+      doneLabel: `\u2713 ${t('update.step_assets_done')}`,
       pollProgress: true,
       run: () => fetch('/api/update-assets', { method: 'POST' }),
     });
   }
   if (status.marketing && status.marketing.update_available) {
     steps.push({
-      label: 'Downloading landing-page assets...',
-      doneLabel: '\u2713 Landing-page assets updated',
+      label: t('update.step_download_marketing'),
+      doneLabel: `\u2713 ${t('update.step_marketing_done')}`,
       pollProgress: true,
       run: () => fetch('/api/update-marketing-assets', { method: 'POST' }),
+    });
+  }
+  if (status.game && status.game.update_available) {
+    steps.push({
+      label: t('update.step_download_game'),
+      doneLabel: `\u2713 ${t('update.step_game_done')}`,
+      pollProgress: true,
+      run: () => fetch('/api/update-game-assets', { method: 'POST' }),
     });
   }
   return steps;
@@ -163,7 +171,7 @@ async function runUpdateAction(setStatus, actionBtn, setProgress) {
       const stopPolling = step.pollProgress
         ? pollDownloadProgress((pct) => {
             if (setProgress) setProgress(pct);
-            else setStatus(pct == null ? step.label : `${step.label} ${pct}%`);
+            else setStatus(pct == null ? step.label : t('update.step_percent', { label: step.label, percent: i18n.formatPercent(pct / 100) }));
           })
         : null;
       try {
@@ -175,17 +183,28 @@ async function runUpdateAction(setStatus, actionBtn, setProgress) {
       setStatus(step.doneLabel);
       if (setProgress) setProgress(100);
     }
-    setStatus('Restarting...');
+    setStatus(t('update.restarting'));
     if (setProgress) setProgress(null);
     // Doesn't await the response body meaningfully - the window closes
     // itself shortly after the server sends this, so there's nothing
     // further to react to here even on success.
     fetch('/api/restart-app', { method: 'POST' }).catch(() => {});
   } catch (e) {
-    setStatus('Update failed - check your connection and try again.');
+    setStatus(t('update.failed'));
     if (setProgress) setProgress(null);
     actionBtn.disabled = false;
   }
+}
+
+// The text of a milestone. The server sends its id ("vocab:<language>:<count>" or "streak:<days>") together with an
+// English message; the id is what gets written in the interface language.
+function milestoneText(milestone) {
+  const [kind, ...rest] = String(milestone.id).split(':');
+  if (kind === 'vocab' && rest.length >= 2) {
+    return tn('milestone.vocab', Number(rest[rest.length - 1]), { language: rest.slice(0, -1).join(':') });
+  }
+  if (kind === 'streak' && rest.length === 1) return tn('milestone.streak', Number(rest[0]));
+  return milestone.message;
 }
 
 // One entry per pending notification. Each kind owns its own dismiss rule:
@@ -213,7 +232,7 @@ function buildNotifications() {
   if (latestWhatsNewStatus && latestWhatsNewStatus.available) {
     notifications.push({
       kind: 'whats_new',
-      message: `See what's new in v${latestWhatsNewStatus.version}.`,
+      message: t('update.whats_new', { version: latestWhatsNewStatus.version }),
       countsTowardBadge: true,
       onClick: () => {
         window.location.href = '/whats-new';
@@ -225,7 +244,7 @@ function buildNotifications() {
     latestMilestoneStatus.new_milestones.forEach((m) => {
       notifications.push({
         kind: 'milestone',
-        message: `\ud83c\udfc6 ${m.message}`,
+        message: `\ud83c\udfc6 ${milestoneText(m)}`,
         countsTowardBadge: true,
         onClick: () => {
           closeBellDropdown();
@@ -266,7 +285,7 @@ function closeBellDropdown() {
 function openUpdateDetail() {
   const info = describeUpdate(latestUpdateStatus);
   if (!info) return;
-  updateDetailTitle.textContent = 'Update available';
+  updateDetailTitle.textContent = t('update.available_title');
   updateDetailMessage.textContent = info.message;
   updateDetailActionBtn.textContent = info.actionLabel;
   updateDetailActionBtn.disabled = false;
@@ -302,7 +321,7 @@ function refreshUpdateUI() {
   const badgeCount = notifications.filter((n) => n.countsTowardBadge).length;
 
   updateBellDot.hidden = badgeCount === 0;
-  updateBellDot.textContent = badgeCount > 9 ? '9+' : String(badgeCount);
+  updateBellDot.textContent = badgeCount > 9 ? `${i18n.formatNumber(9)}+` : i18n.formatNumber(badgeCount);
 
   updateNotificationList.innerHTML = '';
   notifications.forEach((n) => {
@@ -403,10 +422,8 @@ async function maybeStartAutoUpdate() {
   autoUpdateStarted = true;
 
   const firstRun = isFirstRunAssetsMissing(latestUpdateStatus);
-  firstRunTitle.textContent = firstRun ? 'Setting up ThirtyTutors' : 'Updating ThirtyTutors';
-  firstRunMessage.textContent = firstRun
-    ? "Downloading your 3D tutor avatars and voices - this only happens once. Make sure you're connected to the internet."
-    : info.message;
+  firstRunTitle.textContent = firstRun ? t('update.setup_title') : t('update.updating_title');
+  firstRunMessage.textContent = firstRun ? t('update.setup_message') : info.message;
 
   firstRunRetryBtn.hidden = true;
   firstRunStatus.textContent = '';

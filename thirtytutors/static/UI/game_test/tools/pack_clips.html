@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pack animation clips</title>
+<style>
+  body { font: 15px system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  button { font: inherit; padding: 0.5rem 1rem; margin-right: 0.5rem; }
+  pre { background: #f3f3f3; padding: 0.75rem; min-height: 8rem; white-space: pre-wrap; }
+  code { background: #f3f3f3; padding: 0 0.25rem; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<h1>Pack animation clips</h1>
+<p>
+  Loads every clip the character uses from <code>Game_FBX_Animations/</code> and packs them into one file,
+  <code>clips.json</code>, which is what the game reads. Run it again whenever a clip is added or replaced.
+</p>
+<p>
+  Click <b>Pack the clips</b>, then <b>Save clips.json</b> and save it as
+  <code>game_test\release_assets\animations\clips.json</code> (create the <code>animations</code> folder there if it
+  does not exist). Then run <code>tools\build_release_zips.py</code> and <code>tools\install_game_assets_locally.py</code>.
+</p>
+<button id="pack">Pack the clips</button>
+<button id="save" disabled>Save clips.json</button>
+<pre id="log"></pre>
+
+<script type="module">
+  import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+  import { CLIP_FOLDER, CLIPS, GENDERED_POSTURE_CLIPS, POSTURE_CLIP_FOLDER, POSTURE_CLIPS, WATER_CLIPS } from "/game_test/character_config.js";
+  import { packClip } from "/game_test/clip_pack.js";
+
+  const logEl = document.getElementById("log");
+  const packButton = document.getElementById("pack");
+  const saveButton = document.getElementById("save");
+  const log = (line) => { logEl.textContent += line + "\n"; };
+
+  let packedText = null;
+
+  // file name -> address, for every clip file the character can play. A file name stands for one clip, so the
+  // same name in two folders would be ambiguous.
+  function clipSources() {
+    const sources = new Map();
+    const add = (folder, filename) => {
+      if (typeof filename !== "string" || !filename.endsWith(".fbx")) return;
+      const url = folder + filename;
+      if (sources.has(filename) && sources.get(filename) !== url) throw new Error(`${filename} is in two folders`);
+      sources.set(filename, url);
+    };
+    Object.values(CLIPS).forEach((filename) => add(CLIP_FOLDER, filename));
+    Object.values(POSTURE_CLIPS).forEach((filename) => add(POSTURE_CLIP_FOLDER, filename));
+    Object.values(WATER_CLIPS).forEach((filename) => add(POSTURE_CLIP_FOLDER, filename));
+    Object.values(GENDERED_POSTURE_CLIPS).forEach((set) => Object.values(set).forEach((filename) => add(POSTURE_CLIP_FOLDER, filename)));
+    return sources;
+  }
+
+  packButton.addEventListener("click", async () => {
+    packButton.disabled = true;
+    saveButton.disabled = true;
+    packedText = null;
+    logEl.textContent = "";
+    try {
+      const sources = clipSources();
+      const loader = new FBXLoader();
+      const clips = {};
+      for (const [filename, url] of sources) {
+        const fbx = await loader.loadAsync(url);
+        if (!fbx.animations.length) throw new Error(`${filename} has no animation`);
+        clips[filename] = packClip(fbx.animations[0]);
+        log(`${filename}: ${fbx.animations[0].tracks.length} tracks, ${fbx.animations[0].duration.toFixed(2)} s`);
+      }
+      packedText = JSON.stringify({ format: 1, clips });
+      log(`\n${sources.size} clips packed, ${(packedText.length / 1024 / 1024).toFixed(2)} MB.`);
+      saveButton.disabled = false;
+    } catch (error) {
+      log(`\nFailed: ${error.message}`);
+    } finally {
+      packButton.disabled = false;
+    }
+  });
+
+  saveButton.addEventListener("click", async () => {
+    if (!packedText) return;
+    try {
+      if (window.showSaveFilePicker) {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: "clips.json",
+          types: [{ description: "JSON", accept: { "application/json": [".json"] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(packedText);
+        await writable.close();
+        log(`Saved ${handle.name}.`);
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([packedText], { type: "application/json" }));
+      link.download = "clips.json";
+      link.click();
+      log("Downloaded clips.json to the browser's download folder; move it to release_assets\\animations\\.");
+    } catch (error) {
+      if (error.name !== "AbortError") log(`Could not save: ${error.message}`);
+    }
+  });
+</script>
+</body>
+</html>

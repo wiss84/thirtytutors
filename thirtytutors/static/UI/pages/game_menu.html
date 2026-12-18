@@ -1,0 +1,33 @@
+{% extends "index.html" %}
+
+{% block topbar_left_extra %}
+<span class="app-name-text">ThirtyTutors</span>
+{% endblock %}
+
+{% block title %}{{ t('game_menu.page_title') }}{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/UI/styles/game_menu.css?v=9" />
+{% endblock %}
+
+{% block content %}
+<div id="gameMenuWrap">
+  <div id="gameMenuScroll">
+    <div id="gameMenuCard">
+      <h1 id="gameMenuTitle">{{ t('game_menu.title') }}</h1>
+      <p id="gameMenuSubtitle"></p>
+      <nav id="gameMenuList" aria-label="{{ t('game_menu.nav_label') }}">
+        <button id="gameStartBtn" class="game-menu-btn" type="button">{{ t('game_menu.new_game') }}</button>
+        <button id="gameContinueBtn" class="game-menu-btn" type="button" disabled>{{ t('game_menu.continue') }}</button>
+        <button id="gameSettingsBtn" class="game-menu-btn" type="button">{{ t('game_menu.settings') }}</button>
+        <button id="gameCreditsBtn" class="game-menu-btn" type="button">{{ t('game_menu.credits') }}</button>
+        <button id="gameQuitBtn" class="game-menu-btn" type="button">{{ t('game_menu.quit') }}</button>
+      </nav>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/UI/scripts/gameMenu.js?v=6"></script>
+{% endblock %}

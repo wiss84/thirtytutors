@@ -80,6 +80,7 @@ const settingsCreditsText = document.getElementById('settingsCreditsText');
 const settingsAppVersionText = document.getElementById('settingsAppVersionText');
 const settingsAssetsVersionText = document.getElementById('settingsAssetsVersionText');
 const settingsMarketingVersionText = document.getElementById('settingsMarketingVersionText');
+const settingsGameVersionText = document.getElementById('settingsGameVersionText');
 const settingsCheckUpdatesBtn = document.getElementById('settingsCheckUpdatesBtn');
 const settingsUpdateActionBtn = document.getElementById('settingsUpdateActionBtn');
 const settingsUpdateStatus = document.getElementById('settingsUpdateStatus');
@@ -134,7 +135,7 @@ async function openSettingsModal() {
 
 function populateGeneralPane() {
   settingsNameInput.value = currentProfile.name || '';
-  settingsNativeLanguageInput.value = currentProfile.native_language || '';
+  settingsNativeLanguageInput.value = languageLabel(currentProfile.native_language || '');
   settingsGeneralStatus.textContent = '';
   settingsSaveGeneralBtn.disabled = true;
   refreshThemeSegmentedControl();
@@ -149,13 +150,13 @@ settingsNativeLanguageInput.addEventListener('input', markGeneralDirty);
 
 settingsSaveGeneralBtn.addEventListener('click', async () => {
   const name = settingsNameInput.value.trim();
-  const native_language = settingsNativeLanguageInput.value.trim();
+  const native_language = resolveLanguageName(settingsNativeLanguageInput.value);
   if (!name || !native_language) {
-    settingsGeneralStatus.textContent = 'Neither field can be empty.';
+    settingsGeneralStatus.textContent = t('settings.err_empty_fields');
     return;
   }
   settingsSaveGeneralBtn.disabled = true;
-  settingsGeneralStatus.textContent = 'Saving...';
+  settingsGeneralStatus.textContent = t('common.saving');
   try {
     await fetch(`/api/profiles/${currentProfile.id}`, {
       method: 'PUT',
@@ -165,9 +166,9 @@ settingsSaveGeneralBtn.addEventListener('click', async () => {
     currentProfile.name = name;
     currentProfile.native_language = native_language;
     refreshProfileMenuButton();
-    settingsGeneralStatus.textContent = 'Saved.';
+    settingsGeneralStatus.textContent = t('common.saved_status');
   } catch (e) {
-    settingsGeneralStatus.textContent = 'Could not save - check your connection.';
+    settingsGeneralStatus.textContent = t('settings.err_save');
     settingsSaveGeneralBtn.disabled = false;
   }
 });
@@ -213,9 +214,9 @@ settingsToggleApiKeyBtn.addEventListener('click', () => {
 
 settingsSaveApiKeyBtn.addEventListener('click', async () => {
   const value = settingsApiKeyInput.value.trim();
-  if (!value) { settingsApiKeyStatus.textContent = 'API key cannot be empty.'; return; }
+  if (!value) { settingsApiKeyStatus.textContent = t('settings.err_api_key_empty'); return; }
   settingsSaveApiKeyBtn.disabled = true;
-  settingsApiKeyStatus.textContent = 'Saving...';
+  settingsApiKeyStatus.textContent = t('common.saving');
   try {
     await fetch(`/api/profiles/${currentProfile.id}`, {
       method: 'PUT',
@@ -223,9 +224,9 @@ settingsSaveApiKeyBtn.addEventListener('click', async () => {
       body: JSON.stringify({ api_key: value }),
     });
     currentProfile.api_key = value;
-    settingsApiKeyStatus.textContent = 'Saved - takes effect on your next connect.';
+    settingsApiKeyStatus.textContent = t('settings.saved_next_connect');
   } catch (e) {
-    settingsApiKeyStatus.textContent = 'Could not save - check your connection.';
+    settingsApiKeyStatus.textContent = t('settings.err_save');
   } finally {
     settingsSaveApiKeyBtn.disabled = false;
   }
@@ -247,11 +248,11 @@ settingsSaveLangfuseBtn.addEventListener('click', async () => {
   const publicKey = settingsLangfusePublicKeyInput.value.trim();
   const secretKey = settingsLangfuseSecretKeyInput.value.trim();
   if (!publicKey || !secretKey) {
-    settingsLangfuseStatus.textContent = 'Both keys are required to enable Langfuse.';
+    settingsLangfuseStatus.textContent = t('settings.err_langfuse_both');
     return;
   }
   settingsSaveLangfuseBtn.disabled = true;
-  settingsLangfuseStatus.textContent = 'Saving...';
+  settingsLangfuseStatus.textContent = t('common.saving');
   try {
     const payload = {
       langfuse_public_key: publicKey,
@@ -266,9 +267,9 @@ settingsSaveLangfuseBtn.addEventListener('click', async () => {
     currentProfile.langfuse_public_key = publicKey;
     currentProfile.langfuse_secret_key = secretKey;
     currentProfile.langfuse_base_url = settingsLangfuseBaseUrlInput.value.trim() || null;
-    settingsLangfuseStatus.textContent = 'Saved - takes effect on your next connect.';
+    settingsLangfuseStatus.textContent = t('settings.saved_next_connect');
   } catch (e) {
-    settingsLangfuseStatus.textContent = 'Could not save - check your connection.';
+    settingsLangfuseStatus.textContent = t('settings.err_save');
   } finally {
     settingsSaveLangfuseBtn.disabled = false;
   }
@@ -319,11 +320,11 @@ async function loadMicsForSettings() {
 
   const devices = await navigator.mediaDevices.enumerateDevices();
   const mics = dedupeMicsByGroupSettings(devices.filter((d) => d.kind === 'audioinput'));
-  settingsMicSelect.innerHTML = '<option value="">Default microphone</option>';
+  settingsMicSelect.replaceChildren(new Option(t('mic.default'), ''));
   mics.forEach((d, i) => {
     const opt = document.createElement('option');
     opt.value = d.deviceId;
-    opt.textContent = d.label || `Microphone ${i + 1}`;
+    opt.textContent = d.label || t('mic.numbered', { number: i + 1 });
     settingsMicSelect.appendChild(opt);
   });
   if (currentProfile.mic_device_id && mics.some((d) => d.deviceId === currentProfile.mic_device_id)) {
@@ -375,14 +376,22 @@ settingsRedoHandsfreeBtn.addEventListener('click', () => {
 });
 
 async function loadMicStatusList() {
-  settingsMicStatusList.innerHTML = '<p class="mic-status-empty">Loading...</p>';
+  settingsMicStatusList.replaceChildren(micStatusMessage(t('common.loading')));
   try {
     const res = await fetch(`/api/profiles/${currentProfile.id}/mic-status`);
     const data = await res.json();
     renderMicStatusList(data.mics || []);
   } catch (e) {
-    settingsMicStatusList.innerHTML = '<p class="mic-status-empty">Could not load mic status.</p>';
+    settingsMicStatusList.replaceChildren(micStatusMessage(t('settings.mic_status_failed')));
   }
+}
+
+// A single line of text in the mic status list.
+function micStatusMessage(text) {
+  const message = document.createElement('p');
+  message.className = 'mic-status-empty';
+  message.textContent = text;
+  return message;
 }
 
 function renderMicStatusList(mics) {
@@ -390,7 +399,7 @@ function renderMicStatusList(mics) {
   if (mics.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'mic-status-empty';
-    empty.textContent = "No mics set up yet - use \"Redo hands-free setup\" above to calibrate one.";
+    empty.textContent = t('settings.mic_status_empty', { button: t('settings.redo_handsfree') });
     settingsMicStatusList.appendChild(empty);
     return;
   }
@@ -405,7 +414,7 @@ function renderMicStatusList(mics) {
 
     const badges = document.createElement('span');
     badges.className = 'mic-status-badges';
-    [['calibrated', 'Calibrated'], ['enrolled', 'Enrolled'], ['tested', 'Tested']].forEach(([key, text]) => {
+    [['calibrated', t('settings.badge_calibrated')], ['enrolled', t('settings.badge_enrolled')], ['tested', t('settings.badge_tested')]].forEach(([key, text]) => {
       const badge = document.createElement('span');
       badge.className = 'mic-status-badge' + (m[key] ? ' done' : '');
       badge.textContent = (m[key] ? '\u2713 ' : '\u2013 ') + text;
@@ -439,7 +448,7 @@ function currentConversation() {
 // just below does (see that section's own comment) - works from any page
 // the modal can be opened from.
 async function renderNotesLanguageList() {
-  settingsNotesList.innerHTML = '<p class="export-list-empty">Loading...</p>';
+  settingsNotesList.replaceChildren(exportListMessage(t('common.loading')));
   let conversations;
   try {
     const res = await fetch(`/api/profiles/${currentProfile.id}/conversations`);
@@ -447,20 +456,13 @@ async function renderNotesLanguageList() {
     const data = await res.json();
     conversations = data.conversations || [];
   } catch (e) {
-    settingsNotesList.innerHTML = '';
-    const err = document.createElement('p');
-    err.className = 'export-list-empty';
-    err.textContent = 'Could not load languages - check your connection.';
-    settingsNotesList.appendChild(err);
+    settingsNotesList.replaceChildren(exportListMessage(t('settings.err_load_languages')));
     return;
   }
 
   settingsNotesList.innerHTML = '';
   if (conversations.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'export-list-empty';
-    empty.textContent = 'No languages yet.';
-    settingsNotesList.appendChild(empty);
+    settingsNotesList.appendChild(exportListMessage(t('settings.no_languages')));
     return;
   }
   conversations.forEach((conv) => {
@@ -476,7 +478,7 @@ async function renderNotesLanguageList() {
     const viewBtn = document.createElement('button');
     viewBtn.className = 'pill-btn';
     viewBtn.type = 'button';
-    viewBtn.textContent = 'View';
+    viewBtn.textContent = t('settings.view');
     viewBtn.addEventListener('click', () => {
       closeSettingsModal();
       openNotesModal(currentProfile.id, conv.id, label);
@@ -543,15 +545,23 @@ settingsOpenDataFolderBtn.addEventListener('click', () => {
 // from.
 
 function conversationLabel(conv) {
-  return conv.name || conv.config?.target_language || 'Conversation';
+  return conv.name || languageLabel(conv.config?.target_language) || t('settings.conversation_fallback');
 }
 
 function exportDocxUrl(conversationId) {
   return `/api/profiles/${currentProfile.id}/conversations/${conversationId}/notes/export.docx`;
 }
 
+// A single line of hint text in one of the language lists (loading, failure, nothing yet).
+function exportListMessage(text) {
+  const message = document.createElement('p');
+  message.className = 'export-list-empty';
+  message.textContent = text;
+  return message;
+}
+
 async function renderExportList() {
-  settingsExportList.innerHTML = '<p class="export-list-empty">Loading...</p>';
+  settingsExportList.replaceChildren(exportListMessage(t('common.loading')));
   let conversations;
   try {
     const res = await fetch(`/api/profiles/${currentProfile.id}/conversations`);
@@ -559,20 +569,13 @@ async function renderExportList() {
     const data = await res.json();
     conversations = data.conversations || [];
   } catch (e) {
-    settingsExportList.innerHTML = '';
-    const err = document.createElement('p');
-    err.className = 'export-list-empty';
-    err.textContent = 'Could not load languages - check your connection.';
-    settingsExportList.appendChild(err);
+    settingsExportList.replaceChildren(exportListMessage(t('settings.err_load_languages')));
     return;
   }
 
   settingsExportList.innerHTML = '';
   if (conversations.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'export-list-empty';
-    empty.textContent = 'No languages yet.';
-    settingsExportList.appendChild(empty);
+    settingsExportList.appendChild(exportListMessage(t('settings.no_languages')));
     return;
   }
   conversations.forEach((conv) => {
@@ -590,13 +593,13 @@ async function renderExportList() {
     const printBtn = document.createElement('button');
     printBtn.className = 'pill-btn';
     printBtn.type = 'button';
-    printBtn.textContent = 'Print';
+    printBtn.textContent = t('settings.print');
     printBtn.addEventListener('click', () => printConversationNotes(conv.id, conversationLabel(conv)));
 
     const exportBtn = document.createElement('button');
     exportBtn.className = 'pill-btn';
     exportBtn.type = 'button';
-    exportBtn.textContent = 'Export as Word';
+    exportBtn.textContent = t('settings.export_word');
     exportBtn.addEventListener('click', async () => {
       try {
         const res = await fetch(exportDocxUrl(conv.id));
@@ -613,7 +616,7 @@ async function renderExportList() {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       } catch (e) {
-        alert('Could not export notes - check your connection and try again.');
+        alert(t('settings.err_export_notes'));
       }
     });
 
@@ -642,20 +645,20 @@ function formatTimestamp(value) {
   // ISO string - Date() handles both, but only multiply the numeric case.
   const date = typeof value === 'number' ? new Date(value * 1000) : new Date(value);
   if (isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return i18n.formatShortDate(date);
 }
 
 function buildPrintHtml(label, data) {
   const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const vocabHtml = (data.vocab_mistakes || []).length
-    ? data.vocab_mistakes.map((v) => `<li><strong>${esc(v.term)}</strong>${v.note ? ' - ' + esc(v.note) : ''} <em>(seen ${v.occurrences}x)</em></li>`).join('')
-    : '<li>Nothing tracked yet.</li>';
+    ? data.vocab_mistakes.map((v) => `<li><strong>${esc(v.term)}</strong>${v.note ? ' - ' + esc(v.note) : ''} <em>(${esc(t('notes.seen_count', { count: i18n.formatNumber(v.occurrences) }))})</em></li>`).join('')
+    : `<li>${esc(t('settings.print_no_vocab'))}</li>`;
   const lessonHtml = (data.lesson_log || []).length
     ? data.lesson_log.map((l) => `<li>${esc(formatTimestamp(l.ts))}: ${esc(l.summary)}</li>`).join('')
-    : '<li>No lesson log entries yet.</li>';
-  return `<h1>${esc(label)} - Learnt Notes</h1>` +
-    `<h2>Vocabulary &amp; Mistakes</h2><ul>${vocabHtml}</ul>` +
-    `<h2>Lesson Log</h2><ul>${lessonHtml}</ul>`;
+    : `<li>${esc(t('notes.empty_lessons'))}</li>`;
+  return `<h1>${esc(t('settings.print_title', { label }))}</h1>` +
+    `<h2>${esc(t('notes.vocab_title'))}</h2><ul>${vocabHtml}</ul>` +
+    `<h2>${esc(t('notes.lessons_title'))}</h2><ul>${lessonHtml}</ul>`;
 }
 
 async function printConversationNotes(conversationId, label) {
@@ -664,7 +667,7 @@ async function printConversationNotes(conversationId, label) {
     const res = await fetch(`/api/profiles/${currentProfile.id}/conversations/${conversationId}/notes`);
     data = await res.json();
   } catch (e) {
-    alert('Could not load notes to print - check your connection and try again.');
+    alert(t('settings.err_print_notes'));
     return;
   }
 
@@ -692,7 +695,7 @@ function populateBackupPane() {
 
 settingsExportProfileBtn.addEventListener('click', async () => {
   settingsExportProfileBtn.disabled = true;
-  settingsBackupStatus.textContent = 'Building backup...';
+  settingsBackupStatus.textContent = t('settings.backup_building');
   try {
     const res = await fetch(`/api/profiles/${currentProfile.id}/export`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -707,9 +710,9 @@ settingsExportProfileBtn.addEventListener('click', async () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    settingsBackupStatus.textContent = 'Backup downloaded.';
+    settingsBackupStatus.textContent = t('settings.backup_downloaded');
   } catch (e) {
-    settingsBackupStatus.textContent = 'Could not build backup - check your connection and try again.';
+    settingsBackupStatus.textContent = t('settings.err_backup');
   } finally {
     settingsExportProfileBtn.disabled = false;
   }
@@ -721,17 +724,17 @@ settingsImportProfileFile.addEventListener('change', async () => {
   const file = settingsImportProfileFile.files[0];
   settingsImportProfileFile.value = ''; // always reset - re-selecting the same file should still fire 'change' next time
   if (!file) return;
-  if (!confirm('Importing a backup replaces this profile\'s data if it already exists locally. Continue?')) return;
+  if (!confirm(t('settings.confirm_import'))) return;
 
   settingsImportProfileBtn.disabled = true;
-  settingsBackupStatus.textContent = 'Importing...';
+  settingsBackupStatus.textContent = t('settings.importing');
   try {
     const formData = new FormData();
     formData.append('file', file);
     const res = await fetch('/api/profiles/import', { method: 'POST', body: formData });
     if (!res.ok) throw new Error(await res.text());
     const data = await res.json();
-    settingsBackupStatus.textContent = `Imported "${data.profile?.name || 'profile'}". Opening profile picker...`;
+    settingsBackupStatus.textContent = t('settings.imported', { name: data.profile?.name || t('settings.profile_fallback') });
     // Navigates to /profiles rather than reloading in place - an imported
     // backup might be a DIFFERENT profile than the one currently open here
     // (bringing a profile over from another machine), so "go pick it from
@@ -739,7 +742,7 @@ settingsImportProfileFile.addEventListener('change', async () => {
     // it should silently become the active one.
     setTimeout(() => { window.location.href = '/profiles'; }, 1200);
   } catch (e) {
-    settingsBackupStatus.textContent = "Could not import that file - make sure it's a ThirtyTutors backup zip.";
+    settingsBackupStatus.textContent = t('profiles.import_failed');
     settingsImportProfileBtn.disabled = false;
   }
 });
@@ -773,7 +776,7 @@ settingsOpenBackupsFolderBtn.addEventListener('click', () => {
 
 settingsDeleteProfileBtn.addEventListener('click', async () => {
   if (!currentProfile) return;
-  if (!confirm(`Delete profile "${currentProfile.name}"? This deletes every language and its notes, and cannot be undone.`)) return;
+  if (!confirm(t('settings.confirm_delete_profile', { name: currentProfile.name }))) return;
   settingsDeleteProfileBtn.disabled = true;
   try {
     await fetch(`/api/profiles/${currentProfile.id}`, { method: 'DELETE' });
@@ -781,7 +784,7 @@ settingsDeleteProfileBtn.addEventListener('click', async () => {
     window.location.href = '/profiles';
   } catch (e) {
     settingsDeleteProfileBtn.disabled = false;
-    alert('Could not delete this profile - check your connection and try again.');
+    alert(t('settings.err_delete_profile'));
   }
 });
 
@@ -806,7 +809,7 @@ async function loadAboutPane() {
 function renderAboutPane(info) {
   settingsVersionText.textContent = `ThirtyTutors v${info.version}`;
   settingsCreditsText.textContent = info.credits && info.credits.length
-    ? `Built with ${info.credits.join(', ')}.`
+    ? t('settings.built_with', { list: i18n.formatList(info.credits) })
     : '';
 }
 
@@ -820,20 +823,25 @@ function renderUpdatesPane() {
   const app = latestUpdateStatus && latestUpdateStatus.app;
   const assets = latestUpdateStatus && latestUpdateStatus.assets;
   const marketing = latestUpdateStatus && latestUpdateStatus.marketing;
+  const game = latestUpdateStatus && latestUpdateStatus.game;
 
   settingsAppVersionText.textContent = app
     ? (app.update_available
-        ? `v${app.current} \u2192 v${app.latest} available`
-        : `v${app.current} (up to date)`)
-    : 'Could not check.';
+        ? t('settings.version_available', { current: app.current, latest: app.latest })
+        : t('settings.version_up_to_date', { current: app.current }))
+    : t('settings.check_failed');
 
   settingsAssetsVersionText.textContent = assets
-    ? (assets.update_available ? 'Update available' : 'Up to date')
-    : 'Could not check.';
+    ? (assets.update_available ? t('settings.update_available') : t('settings.up_to_date'))
+    : t('settings.check_failed');
 
   settingsMarketingVersionText.textContent = marketing
-    ? (marketing.update_available ? 'Update available' : 'Up to date')
-    : 'Could not check.';
+    ? (marketing.update_available ? t('settings.update_available') : t('settings.up_to_date'))
+    : t('settings.check_failed');
+
+  settingsGameVersionText.textContent = game
+    ? (game.update_available ? t('settings.update_available') : t('settings.up_to_date'))
+    : t('settings.check_failed');
 
   const info = describeUpdate(latestUpdateStatus);
   settingsUpdateActionBtn.hidden = !info;
@@ -845,9 +853,10 @@ function renderUpdatesPane() {
 }
 
 async function populateUpdatesPane() {
-  settingsAppVersionText.textContent = 'Checking...';
-  settingsAssetsVersionText.textContent = 'Checking...';
-  settingsMarketingVersionText.textContent = 'Checking...';
+  settingsAppVersionText.textContent = t('common.checking');
+  settingsAssetsVersionText.textContent = t('common.checking');
+  settingsMarketingVersionText.textContent = t('common.checking');
+  settingsGameVersionText.textContent = t('common.checking');
   settingsUpdateActionBtn.hidden = true;
   settingsUpdateStatus.textContent = '';
   await loadUpdateStatus(false); // shares the cache - opening this tab right after the silent on-load check won't re-hit PyPI
@@ -856,9 +865,10 @@ async function populateUpdatesPane() {
 
 settingsCheckUpdatesBtn.addEventListener('click', async () => {
   settingsCheckUpdatesBtn.disabled = true;
-  settingsAppVersionText.textContent = 'Checking...';
-  settingsAssetsVersionText.textContent = 'Checking...';
-  settingsMarketingVersionText.textContent = 'Checking...';
+  settingsAppVersionText.textContent = t('common.checking');
+  settingsAssetsVersionText.textContent = t('common.checking');
+  settingsMarketingVersionText.textContent = t('common.checking');
+  settingsGameVersionText.textContent = t('common.checking');
   await loadUpdateStatus(true); // force - bypasses the cache, this is the explicit manual check
   renderUpdatesPane();
   settingsCheckUpdatesBtn.disabled = false;

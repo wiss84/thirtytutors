@@ -30,7 +30,7 @@ let quiz = null;
 // Shared by quizRenderers.js/quizDragDrop.js - the red/green flash isn't
 // the only feedback signal (see the aria-live region in _quiz_drawer.html).
 function announceQuizResult(isCorrect) {
-  quizAnnounceEl.textContent = isCorrect ? 'Correct' : 'Not quite';
+  quizAnnounceEl.textContent = isCorrect ? t('quiz.correct') : t('quiz.not_quite');
 }
 
 // Each item now self-declares its own item_type (tutor_tools.py's
@@ -51,10 +51,10 @@ function itemQuizType(item) {
 function updateProgressUI() {
   const total = quiz.items.length;
   if (quiz.viewingIndex >= total) {
-    quizProgressLabelEl.textContent = 'Summary';
+    quizProgressLabelEl.textContent = t('quiz.summary');
     quizProgressFillEl.style.width = '100%';
   } else {
-    quizProgressLabelEl.textContent = `${quiz.viewingIndex + 1} of ${total}`;
+    quizProgressLabelEl.textContent = t('quiz.progress', { current: i18n.formatNumber(quiz.viewingIndex + 1), total: i18n.formatNumber(total) });
     quizProgressFillEl.style.width = `${(quiz.currentIndex / total) * 100}%`;
   }
   quizBackBtn.style.display = quiz.viewingIndex > 0 ? 'inline' : 'none';
@@ -71,12 +71,12 @@ function renderSummarySlide() {
 
   const scoreEl = document.createElement('div');
   scoreEl.className = 'quiz-summary-score' + (correct === total ? ' all-correct' : '');
-  scoreEl.textContent = `${correct}/${total}`;
+  scoreEl.textContent = t('quiz.score', { correct: i18n.formatNumber(correct), total: i18n.formatNumber(total) });
   quizSlideEl.appendChild(scoreEl);
 
   const labelEl = document.createElement('p');
   labelEl.className = 'quiz-summary-label';
-  labelEl.textContent = missed.length ? 'A couple to review:' : 'Nice work - all correct!';
+  labelEl.textContent = missed.length ? t('quiz.review_some') : t('quiz.all_correct');
   quizSlideEl.appendChild(labelEl);
 
   if (missed.length) {
@@ -91,7 +91,7 @@ function renderSummarySlide() {
     quizSlideEl.appendChild(listEl);
   }
 
-  quizNextBtn.textContent = 'Done';
+  quizNextBtn.textContent = t('common.done');
   quizNextBtn.disabled = false;
 }
 
@@ -154,7 +154,7 @@ function renderCurrentSlide() {
   }
   if (slideEl) quizSlideEl.appendChild(slideEl);
 
-  quizNextBtn.textContent = 'Next';
+  quizNextBtn.textContent = t('common.next');
   quizNextBtn.disabled = !readOnly;
 }
 
@@ -214,9 +214,7 @@ function openQuizDrawer(msg, opts) {
   // fully deterministic from what's actually on the slides, rather than
   // trusted to the model's own wording (which used to leak quiz content,
   // e.g. naming the very word being tested).
-  quizIntroEl.textContent = hasDragDropItem
-    ? 'Drag the correct words into place, or tap a word then tap a blank.'
-    : 'Choose the correct answer.';
+  quizIntroEl.textContent = hasDragDropItem ? t('quiz.intro_drag') : t('quiz.intro_choose');
   // Always visible now, not just for resumed quizzes - a fresh quiz can
   // hit a malformed slide (see the broken-item fallback in
   // quizRenderers.js/quizDragDrop.js) with no other way out, since Next
