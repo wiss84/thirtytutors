@@ -29,12 +29,13 @@ setCtaTarget(finalCtaBtn);
 
 // "Open Game World" (the game section): the game menu of the active profile when it already has a saved game;
 // otherwise the profiles page, which opens that profile's detail modal (where the game world is started), or lets
-// the user pick a profile when none is active.
+// the user pick a profile when none is active. Without any profile, creating one there ends in the game menu
+// (next=game), not in the avatar selection of a learning session.
 const gameWorldCtaBtn = document.getElementById('gameWorldCtaBtn');
 gameWorldCtaBtn.addEventListener('click', async () => {
   const profileId = localStorage.getItem('tutorProfileId');
   if (!profileId) {
-    window.location.href = '/profiles';
+    window.location.href = '/profiles?next=game';
     return;
   }
   const id = encodeURIComponent(profileId);

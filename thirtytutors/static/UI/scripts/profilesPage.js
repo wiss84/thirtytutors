@@ -112,7 +112,12 @@ function buildAddTile() {
 
   addBtn.appendChild(avatar);
   addBtn.appendChild(name);
-  addBtn.addEventListener('click', () => { window.location.href = '/get-started'; });
+  // Arriving from the landing page's "Open Game World" button (next=game), a new profile ends in the game menu
+  // instead of the avatar selection of a learning session.
+  const next = new URLSearchParams(window.location.search).get('next');
+  addBtn.addEventListener('click', () => {
+    window.location.href = next === 'game' ? '/get-started?next=game' : '/get-started';
+  });
 
   tile.appendChild(addBtn);
   return tile;

@@ -390,7 +390,10 @@ nextBtn.addEventListener('click', async () => {
   }).catch(() => {});
 
   sessionStorage.removeItem(DRAFT_KEY);
-  window.location.href = `/avatar-select?profile_id=${encodeURIComponent(landingProfile.id)}`;
+  // Started from the landing page's "Open Game World" button (next=game): the new profile goes to its game menu.
+  const id = encodeURIComponent(landingProfile.id);
+  const toGame = new URLSearchParams(window.location.search).get('next') === 'game';
+  window.location.href = toGame ? `/game-world?profile_id=${id}` : `/avatar-select?profile_id=${id}`;
 });
 
 async function init() {

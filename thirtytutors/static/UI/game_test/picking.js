@@ -20,23 +20,33 @@ const GLOW_BASE = 0.5;               // emissive intensity of the glow
 const GLOW_PULSE = 0.25;             // how far it swings up and down
 const GLOW_SPEED = 4;                // radians per second
 const GLOW_SECONDS = 5;              // the glow, and with it the pick, ends after this long
-const CURSOR_SIZE = 34;
+const CURSOR_SIZE = 40;
+// The nib of the drawn pen inside the CURSOR_SIZE box: the spot that picks.
+const CURSOR_TIP_X = 7.5;
+const CURSOR_TIP_Y = 32.5;
+// The soft golden glow around the pen swings between these two while it is shown.
+const CURSOR_GLOW_LOW = 'drop-shadow(0 0 2px rgba(255,200,61,0.55)) drop-shadow(0 1px 3px rgba(0,0,0,0.5))';
+const CURSOR_GLOW_HIGH = 'drop-shadow(0 0 7px rgba(255,200,61,0.95)) drop-shadow(0 1px 3px rgba(0,0,0,0.5))';
+const CURSOR_GLOW_MS = 900;
 
 const CURSOR_SVG = `
 <svg width="${CURSOR_SIZE}" height="${CURSOR_SIZE}" viewBox="0 0 34 34" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="17" cy="17" r="10.5" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="5"/>
-  <circle cx="17" cy="17" r="10.5" fill="none" stroke="#ffffff" stroke-width="2.2"/>
-  <path d="M17 1.5v6M17 26.5v6M1.5 17h6M26.5 17h6" stroke="rgba(0,0,0,0.45)" stroke-width="4.4" stroke-linecap="round"/>
-  <path d="M17 1.5v6M17 26.5v6M1.5 17h6M26.5 17h6" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="17" cy="17" r="3" fill="#ffc83d" stroke="rgba(0,0,0,0.55)" stroke-width="1"/>
+  <g transform="rotate(45 17 17)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M13.5 21.5V7.5Q13.5 3.5 17 3.5Q20.5 3.5 20.5 7.5V21.5Z" fill="#b07d08" stroke="#191206" stroke-width="1.1"/>
+    <path d="M13.5 19H20.5" stroke="#604208" stroke-width="1.6"/>
+    <path d="M18.5 8.5V15.5" stroke="#eec958" stroke-width="1.4"/>
+    <path d="M17 32L13 21.5H21Z" fill="#f6d66e" stroke="#191206" stroke-width="0.9"/>
+    <path d="M17 29V24.5" stroke="#78560c" stroke-width="0.8"/>
+  </g>
 </svg>`;
 
 function makeCursor() {
   const node = document.createElement('div');
   node.style.cssText = [
     'position:fixed', 'left:0', 'top:0', `width:${CURSOR_SIZE}px`, `height:${CURSOR_SIZE}px`,
+    `transform-origin:${CURSOR_TIP_X}px ${CURSOR_TIP_Y}px`,
     'z-index:30', 'pointer-events:none', 'display:none',
-    'filter:drop-shadow(0 1px 3px rgba(0,0,0,0.5))',
+    `filter:${CURSOR_GLOW_LOW}`,
   ].join(';');
   node.innerHTML = CURSOR_SVG;
   document.body.appendChild(node);
@@ -170,9 +180,10 @@ export function createPicker({ renderer, camera, isActive, getRoots, describe, a
   let target = null;
   let glow = null;
   let glowTime = 0;
+  let cursorGlow = null;
 
   function placeCursor() {
-    cursor.style.transform = `translate(${x - CURSOR_SIZE / 2}px, ${y - CURSOR_SIZE / 2}px)`;
+    cursor.style.transform = `translate(${x - CURSOR_TIP_X}px, ${y - CURSOR_TIP_Y}px)`;
   }
 
   function showCursor() {
@@ -182,11 +193,19 @@ export function createPicker({ renderer, camera, isActive, getRoots, describe, a
       [{ opacity: 0, scale: '1.5' }, { opacity: 1, scale: '1' }],
       { duration: 120, easing: 'ease-out' },
     );
+    cursorGlow = cursor.animate(
+      [{ filter: CURSOR_GLOW_LOW }, { filter: CURSOR_GLOW_HIGH }],
+      { duration: CURSOR_GLOW_MS, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' },
+    );
   }
 
   function hideCursor() {
     cursorShown = false;
     cursor.style.display = 'none';
+    if (cursorGlow) {
+      cursorGlow.cancel();
+      cursorGlow = null;
+    }
   }
 
   function removeGlow() {
